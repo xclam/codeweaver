@@ -18,7 +18,9 @@ return new class extends Migration
                 $table->uuid('uuid')->unique();
                 $table->string('name');                  // ex: Invoice
                 $table->string('table_name');            // ex: invoices
+                $table->string('module_type')->default('standard'); // standard | immutable
                 $table->string('status')->default('draft'); // draft | compiled
+                $table->timestamp('locked_at')->nullable();   // immutable modules: locked at first compile
                 $table->timestamp('compiled_at')->nullable();
                 $table->timestamps();
             });
