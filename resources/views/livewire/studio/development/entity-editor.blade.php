@@ -3,11 +3,17 @@
     {{-- Sticky toolbar --}}
     <header class="bg-white border-b border-gray-300 py-2 px-4 flex justify-between items-center sticky top-0 z-20 shadow-sm">
         <div class="flex items-center space-x-2">
-            <button wire:click="save"
+            <button wire:click="saveSchema"
+                    wire:loading.attr="disabled"
+                    class="bg-white border border-gray-300 hover:bg-gray-50 disabled:opacity-50 text-gray-700 px-4 py-1.5 rounded shadow-sm text-sm font-bold uppercase tracking-wider transition">
+                <span wire:loading.remove wire:target="saveSchema">Save</span>
+                <span wire:loading wire:target="saveSchema">Saving…</span>
+            </button>
+            <button wire:click="validateEntity"
                     wire:loading.attr="disabled"
                     class="bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50 text-white px-4 py-1.5 rounded shadow-sm text-sm font-bold uppercase tracking-wider transition">
-                <span wire:loading.remove wire:target="save">Save</span>
-                <span wire:loading wire:target="save">Saving…</span>
+                <span wire:loading.remove wire:target="validateEntity">⚡ Compile</span>
+                <span wire:loading wire:target="validateEntity">Compiling…</span>
             </button>
             <button wire:click="discard"
                     class="bg-white border border-gray-300 text-gray-700 px-4 py-1.5 rounded shadow-sm text-sm font-bold uppercase tracking-wider hover:bg-gray-50 transition">
@@ -16,13 +22,13 @@
         </div>
 
         <div class="flex items-center gap-3">
-            <span class="text-[10px] font-bold uppercase tracking-widest {{ $isCompiled ? 'text-green-600' : 'text-orange-500' }}">
-                ● {{ $isCompiled ? 'Compiled' : 'Draft' }}
+            <span class="text-[10px] font-bold uppercase tracking-widest {{ $isLocked ? 'text-gray-400' : 'text-orange-500' }}">
+                {{ $isLocked ? '🔒 Locked (immutable)' : '● Editable' }}
             </span>
 
-            @if($entityId)
-                <button wire:click="confirmDelete"
-                        wire:confirm="Delete '{{ $name }}'? This cannot be undone."
+            @if($schemaUuid)
+                <button wire:click="deleteEntity"
+                        wire:confirm="Delete '{{ $entityName }}'? This cannot be undone."
                         class="text-red-500 hover:bg-red-50 px-3 py-1.5 rounded text-sm font-medium transition">
                     Delete
                 </button>
@@ -51,7 +57,7 @@
                             Entity Name (Class)
                         </label>
                         <input type="text"
-                               wire:model.live.debounce.400ms="name"
+                               wire:model.live.debounce.400ms="entityName"
                                placeholder="e.g. Invoice"
                                class="w-full text-3xl font-bold border-none focus:ring-0 p-0 placeholder-gray-200 text-gray-800">
                         @error('name')
@@ -71,13 +77,28 @@
                             <p class="mt-1 text-xs text-red-500">{{ $message }}</p>
                         @enderror
 
-                        <div class="mt-4">
+                        <div class="mt-4 space-y-3">
                             <label class="flex items-center space-x-3 cursor-pointer">
                                 <input type="checkbox"
                                        wire:model="hasTimestamps"
+                                       @checked($hasTimestamps)
                                        class="h-4 w-4 text-indigo-600 border-gray-300 rounded">
                                 <span class="text-sm text-gray-700 font-medium">Timestamps (created_at / updated_at)</span>
                             </label>
+
+                            <div class="flex items-center gap-4">
+                                <span class="text-sm text-gray-700 font-medium">Module type</span>
+                                <label class="flex items-center gap-1.5 text-sm cursor-pointer">
+                                    <input type="radio" wire:model="moduleType" value="standard"
+                                           class="h-4 w-4 text-indigo-600 border-gray-300">
+                                    Standard
+                                </label>
+                                <label class="flex items-center gap-1.5 text-sm cursor-pointer" title="Locked once compiled">
+                                    <input type="radio" wire:model="moduleType" value="immutable"
+                                           class="h-4 w-4 text-indigo-600 border-gray-300">
+                                    Immutable 🔒
+                                </label>
+                            </div>
                         </div>
                     </div>
                 </div>
@@ -181,6 +202,22 @@
                             @endforeach
                         </tbody>
                     </table>
+
+                    @if ($compilationError)
+                        <div class="mx-8 my-4 px-4 py-3 bg-red-50 border border-red-200 text-red-700 text-sm rounded">
+                            {{ $compilationError }}
+                        </div>
+                    @endif
+
+                    @if ($showSuccessPanel && $compilationResult)
+                        <div class="mx-8 my-4 px-4 py-3 bg-green-50 border border-green-200 text-green-700 text-sm rounded">
+                            <p class="font-bold">✅ {{ $compilationResult['entity'] }} compiled.</p>
+                            <p class="mt-1 font-mono text-xs">Route: {{ $compilationResult['route'] ?? '—' }}</p>
+                            @if(!empty($compilationResult['migrate_output']))
+                                <pre class="mt-2 text-[11px] whitespace-pre-wrap">{{ $compilationResult['migrate_output'] }}</pre>
+                            @endif
+                        </div>
+                    @endif
 
                     <div class="px-8 py-4 bg-gray-50/50 border-t border-gray-100">
                         <button wire:click="addField"

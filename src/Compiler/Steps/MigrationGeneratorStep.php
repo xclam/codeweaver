@@ -3,11 +3,11 @@
 namespace WildFoundry\CodeWeaver\Compiler\Steps;
 
 use Illuminate\Support\Facades\File;
-use WildFoundry\CodeWeaver\Compiler\StepInterface;
+use WildFoundry\CodeWeaver\Compiler\AbstractStep;
 use WildFoundry\CodeWeaver\Data\EntityDefinition;
 use WildFoundry\CodeWeaver\Services\StubRenderer;
 
-class MigrationGeneratorStep implements StepInterface
+class MigrationGeneratorStep extends AbstractStep
 {
     public function __construct(private readonly StubRenderer $renderer) {}
 
@@ -42,6 +42,7 @@ class MigrationGeneratorStep implements StepInterface
 
         File::ensureDirectoryExists(database_path('migrations'));
         File::put($path, $content);
+        $this->trackFile($context, $path);
 
         $context['migration_path'] = $path;
 

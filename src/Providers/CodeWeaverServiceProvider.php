@@ -8,6 +8,7 @@ use WildFoundry\CodeWeaver\Compiler\CompilerPipeline;
 use WildFoundry\CodeWeaver\Compiler\Steps\BladeGeneratorStep;
 use WildFoundry\CodeWeaver\Compiler\Steps\ConflictCheckStep;
 use WildFoundry\CodeWeaver\Compiler\Steps\LivewireGeneratorStep;
+use WildFoundry\CodeWeaver\Compiler\Steps\MenuRegistrationStep;
 use WildFoundry\CodeWeaver\Compiler\Steps\MigrationGeneratorStep;
 use WildFoundry\CodeWeaver\Compiler\Steps\ModelGeneratorStep;
 use WildFoundry\CodeWeaver\Compiler\Steps\RouteRegistrationStep;
@@ -18,8 +19,12 @@ use WildFoundry\CodeWeaver\Console\Commands\WeaveMakeCommand;
 use WildFoundry\CodeWeaver\Console\Commands\WeaveRollbackCommand;
 use WildFoundry\CodeWeaver\Http\Livewire\Studio\Development\EntityEditor;
 use WildFoundry\CodeWeaver\Http\Livewire\Studio\Development\EntityList;
+use WildFoundry\CodeWeaver\Http\Livewire\Studio\Development\ViewBuilder;
+use WildFoundry\CodeWeaver\Http\Livewire\Studio\Development\ViewList;
+use WildFoundry\CodeWeaver\Http\Livewire\Studio\Settings\AccessControl;
 use WildFoundry\CodeWeaver\Http\Livewire\Studio\Settings\AccountProfile;
 use WildFoundry\CodeWeaver\Http\Livewire\Studio\Sidebar;
+use WildFoundry\CodeWeaver\Services\AccessManager;
 use WildFoundry\CodeWeaver\Services\SchemaProcessor;
 use WildFoundry\CodeWeaver\Services\StubRenderer;
 
@@ -37,6 +42,7 @@ class CodeWeaverServiceProvider extends ServiceProvider
         // Core services
         $this->app->singleton(StubRenderer::class);
         $this->app->singleton(SchemaProcessor::class);
+        $this->app->singleton(AccessManager::class);
 
         // Compiler steps (each independently testable)
         $this->app->singleton(ValidateStep::class);
@@ -46,6 +52,7 @@ class CodeWeaverServiceProvider extends ServiceProvider
         $this->app->singleton(LivewireGeneratorStep::class);
         $this->app->singleton(BladeGeneratorStep::class);
         $this->app->singleton(RouteRegistrationStep::class);
+        $this->app->singleton(MenuRegistrationStep::class);
 
         // Pipeline — autowired by Laravel's container
         $this->app->singleton(CompilerPipeline::class);
@@ -63,8 +70,15 @@ class CodeWeaverServiceProvider extends ServiceProvider
         // Routes (Studio UI + Auth)
         $this->loadRoutesFrom(__DIR__ . '/../../routes/studio.php');
 
-        // Migrations (internal tables: builder_entities, builder_menus, builder_roles)
+        // Migrations (internal tables)
         $this->loadMigrationsFrom(__DIR__ . '/../../database/migrations');
+
+        // Route middleware alias: ->middleware('codeweaver.can:studio.views.manage')
+        $router = $this->app['router'];
+        $router->aliasMiddleware('codeweaver.can', \WildFoundry\CodeWeaver\Http\Middleware\EnsureStudioPermission::class);
+
+        // Gates from builder_roles / builder_permissions
+        $this->app->make(AccessManager::class)->registerGates();
 
         // Livewire component registration
         $this->registerLivewireComponents();
@@ -82,10 +96,13 @@ class CodeWeaverServiceProvider extends ServiceProvider
 
     private function registerLivewireComponents(): void
     {
-        Livewire::component('codeweaver.studio.sidebar',        Sidebar::class);
-        Livewire::component('codeweaver.studio.entity-editor',  EntityEditor::class);
-        Livewire::component('codeweaver.studio.entity-list',    EntityList::class);
-        Livewire::component('codeweaver.studio.account-profile', AccountProfile::class);
+        Livewire::component('codeweaver.studio.sidebar',          Sidebar::class);
+        Livewire::component('codeweaver.studio.entity-editor',    EntityEditor::class);
+        Livewire::component('codeweaver.studio.entity-list',      EntityList::class);
+        Livewire::component('codeweaver.studio.view-builder',     ViewBuilder::class);
+        Livewire::component('codeweaver.studio.view-list',        ViewList::class);
+        Livewire::component('codeweaver.studio.account-profile',  AccountProfile::class);
+        Livewire::component('codeweaver.studio.access-control',   AccessControl::class);
     }
 
     private function registerConsoleCommands(): void
@@ -103,6 +120,10 @@ class CodeWeaverServiceProvider extends ServiceProvider
         $this->publishes([
             __DIR__ . '/../../config/codeweaver.php' => config_path('codeweaver.php'),
         ], 'codeweaver-config');
+
+        $this->publishes([
+            __DIR__ . '/../../database/migrations' => database_path('migrations'),
+        ], 'codeweaver-migrations');
 
         $this->publishes([
             __DIR__ . '/../../stubs' => base_path('stubs/codeweaver'),

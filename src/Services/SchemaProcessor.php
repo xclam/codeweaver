@@ -7,6 +7,7 @@ use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Str;
 use InvalidArgumentException;
 use WildFoundry\CodeWeaver\Data\EntityDefinition;
+use WildFoundry\CodeWeaver\Exceptions\ImmutableModuleException;
 use WildFoundry\CodeWeaver\Models\BuilderEntity;
 
 /**
@@ -127,15 +128,19 @@ class SchemaProcessor
         $this->ensureSchemasDir();
         $this->writeAtomic($path, $data);
 
-        // Sync registry — single upsert, keyed on uuid
+        // Sync registry — single upsert, keyed on uuid.
+        // Any schema write resets the compiled status.
+        $existing = BuilderEntity::where('uuid', $uuid)->first();
+
         BuilderEntity::updateOrCreate(
             ['uuid' => $uuid],
             [
                 'name'        => $data['entity']['name'],
                 'table_name'  => $data['entity']['table']
                     ?? Str::snake(Str::plural($data['entity']['name'])),
-                'schema_path' => "{$uuid}.schema.json",
-                'is_compiled' => false,   // schema changed → mark as needing recompile
+                'module_type' => $existing?->module_type
+                    ?? ($data['entity']['module_type'] ?? BuilderEntity::MODULE_STANDARD),
+                'status'      => BuilderEntity::STATUS_DRAFT,
                 'compiled_at' => null,
             ]
         );
@@ -148,10 +153,43 @@ class SchemaProcessor
      */
     public function markCompiled(string $uuid): void
     {
-        BuilderEntity::where('uuid', $uuid)->update([
-            'is_compiled' => true,
+        $entity = BuilderEntity::where('uuid', $uuid)->first();
+
+        if (! $entity) {
+            return;
+        }
+
+        $entity->update([
+            'status'      => BuilderEntity::STATUS_COMPILED,
             'compiled_at' => now(),
+            // Immutable modules lock on first successful compile.
+            'locked_at'   => $entity->locked_at
+                ?? ($entity->module_type === BuilderEntity::MODULE_IMMUTABLE ? now() : null),
         ]);
+    }
+
+    /**
+     * Load the raw schema array of an entity (for the Studio editor).
+     */
+    public function loadSchemaArray(string $uuid): array
+    {
+        $path = $this->absoluteSchemaPath($uuid);
+
+        if (! File::exists($path)) {
+            throw new InvalidArgumentException("Schema file missing for entity uuid: {$uuid}");
+        }
+
+        return json_decode(File::get($path), true, 512, JSON_THROW_ON_ERROR);
+    }
+
+    /**
+     * Guard: refuse any write on a locked immutable module.
+     */
+    public function assertMutable(BuilderEntity $entity): void
+    {
+        if ($entity->isLocked()) {
+            throw new ImmutableModuleException($entity->name);
+        }
     }
 
     /**
@@ -160,6 +198,8 @@ class SchemaProcessor
      */
     public function delete(BuilderEntity $entity): void
     {
+        $this->assertMutable($entity);
+
         $path = $this->absoluteSchemaPath($entity->uuid);
 
         if (File::exists($path)) {

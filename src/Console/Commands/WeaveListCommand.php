@@ -26,7 +26,7 @@ class WeaveListCommand extends Command
                 substr($e->uuid, 0, 8) . '…',
                 $e->name,
                 $e->table_name,
-                $e->is_compiled ? 'compiled' : 'draft',
+                $e->status,
                 $e->compiled_at?->format('Y-m-d H:i') ?? '—',
             ])->all()
         );

@@ -8,6 +8,9 @@
     {{-- The host app's compiled assets provide Tailwind + Alpine via Livewire --}}
     @vite(['resources/css/app.css', 'resources/js/app.js'])
 
+    {{-- SortableJS — drag & drop for the screen builder --}}
+    <script src="https://cdn.jsdelivr.net/npm/sortablejs@1.15.2/Sortable.min.js"></script>
+
     @livewireStyles
 </head>
 <body class="h-full font-sans antialiased text-gray-900">

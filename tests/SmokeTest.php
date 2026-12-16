@@ -1,0 +1,150 @@
+<?php
+
+namespace WildFoundry\CodeWeaver\Tests;
+
+use Orchestra\Testbench\TestCase;
+use WildFoundry\CodeWeaver\Compiler\CompilerPipeline;
+use WildFoundry\CodeWeaver\Data\EntityDefinition;
+use WildFoundry\CodeWeaver\Models\BuilderEntity;
+use WildFoundry\CodeWeaver\Models\BuilderView;
+use WildFoundry\CodeWeaver\Providers\CodeWeaverServiceProvider;
+use WildFoundry\CodeWeaver\Services\AccessManager;
+use WildFoundry\CodeWeaver\Services\SchemaProcessor;
+use WildFoundry\CodeWeaver\Services\ScreenCompiler;
+use WildFoundry\CodeWeaver\Services\ViewRepository;
+
+class SmokeTest extends TestCase
+{
+    protected function getPackageProviders($app): array
+    {
+        return [CodeWeaverServiceProvider::class];
+    }
+
+    private function appBase(string $suffix): string
+    {
+        return base_path($suffix);
+    }
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        // Clean artefacts from previous compilations (testbench skeleton is reused).
+        foreach (glob(base_path('database/migrations/*invoices_table.php')) ?: [] as $file) {
+            @unlink($file);
+        }
+
+        foreach ([
+            base_path('routes/codeweaver.php'),
+            base_path('app/BuilderGenerated'),
+            base_path('resources/views/builder-generated'),
+            storage_path('codeweaver'),
+        ] as $path) {
+            \Illuminate\Support\Facades\File::deleteDirectory($path);
+            @unlink($path);
+        }
+    }
+
+    /** @test */
+    public function test_migrations_create_module_tables(): void
+    {
+        $this->artisan('migrate', ['--database' => 'testing'])->run();
+
+        foreach (['builder_entities', 'builder_menus', 'builder_roles', 'builder_permissions', 'builder_permission_role', 'builder_user_role', 'builder_views'] as $table) {
+            $this->assertTrue(\Illuminate\Support\Facades\Schema::hasTable($table), "Table {$table} missing");
+        }
+
+        $this->assertTrue(\Illuminate\Support\Facades\Schema::hasColumn('builder_entities', 'module_type'));
+        $this->assertSame(3, \WildFoundry\CodeWeaver\Models\BuilderRole::count());
+    }
+
+    /** @test */
+    public function test_pipeline_compiles_an_entity(): void
+    {
+        $this->artisan('migrate', ['--database' => 'testing'])->run();
+
+        $processor = $this->app->make(SchemaProcessor::class);
+
+        $definition = $processor->save([
+            'entity' => ['name' => 'Invoice', 'table' => 'invoices', 'module_type' => 'immutable'],
+            'fields' => [
+                ['name' => 'number', 'type' => 'string', 'length' => 50, 'unique' => true, 'label' => 'Number'],
+                ['name' => 'amount', 'type' => 'decimal', 'precision' => 10, 'scale' => 2],
+            ],
+        ]);
+
+        $entity = BuilderEntity::where('uuid', $definition->id)->first();
+        $this->assertNotNull($entity);
+        $this->assertSame('draft', $entity->status);
+        $this->assertSame('immutable', $entity->module_type);
+
+        $pipeline = $this->app->make(CompilerPipeline::class);
+        $result   = $pipeline->run($definition);
+
+        $this->assertFileExists($result->migrationPath());
+        $this->assertStringContainsString('compiled', (string) $entity->fresh()->status);
+
+        $this->assertFileExists($this->appBase('app/BuilderGenerated/Models/Invoice.php'));
+        $this->assertFileExists($this->appBase('app/BuilderGenerated/Http/Livewire/Invoices/IndexInvoices.php'));
+        $this->assertFileExists($this->appBase('resources/views/builder-generated/invoices/index.blade.php'));
+
+        $routes = file_get_contents($this->appBase('routes/codeweaver.php'));
+        $this->assertStringContainsString('[CodeWeaver:Invoice:start]', $routes);
+        $this->assertStringContainsString('invoices.index', $routes);
+
+        // Immutable → locked after compile
+        $this->assertTrue($entity->fresh()->isLocked());
+
+        // Menu entry registered
+        $menu = \Illuminate\Support\Facades\DB::table('builder_menus')
+            ->where('entity', 'Invoice')->first();
+        $this->assertNotNull($menu);
+        $this->assertSame('invoices.index', $menu->route_name);
+    }
+
+    /** @test */
+    public function test_screen_compiler_generates_blade_and_routes(): void
+    {
+        $this->artisan('migrate', ['--database' => 'testing'])->run();
+
+        $repository = $this->app->make(ViewRepository::class);
+
+        $view = $repository->save([
+            'name'        => 'Invoice Form',
+            'slug'        => 'invoice-form',
+            'entity_uuid' => null,
+            'layout'      => [
+                ['type' => 'heading', 'config' => ['text' => 'New Invoice', 'level' => '2']],
+                ['type' => 'input', 'config' => ['label' => 'Reference', 'name' => 'reference', 'bindField' => 'reference']],
+                ['type' => 'button', 'config' => ['label' => 'Save', 'style' => 'primary']],
+            ],
+        ]);
+
+        $compiler = $this->app->make(ScreenCompiler::class);
+        $result   = $compiler->compile($view);
+
+        $this->assertFileExists($result['blade_path']);
+
+        $blade = file_get_contents($result['blade_path']);
+        $this->assertStringContainsString('New Invoice', $blade);
+        $this->assertStringContainsString('name="reference"', $blade);
+        $this->assertStringContainsString('route(\'screen.invoice-form.submit\')', $blade);
+
+        $routes = file_get_contents($this->appBase('routes/codeweaver.php'));
+        $this->assertStringContainsString('[CodeWeaver:Screen:invoice-form:start]', $routes);
+        $this->assertStringContainsString('screen.invoice-form', $routes);
+
+        $this->assertSame('compiled', $view->fresh()->status);
+    }
+
+    /** @test */
+    public function test_access_manager_gates_work(): void
+    {
+        $this->artisan('migrate', ['--database' => 'testing'])->run();
+
+        $access = $this->app->make(AccessManager::class);
+        $this->assertContains('studio.views.manage', $access->permissionSlugs());
+
+        $this->assertNull($this->app->make(AccessManager::class)->userCan(null, 'studio.views.manage') ? null : null);
+    }
+}

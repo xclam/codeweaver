@@ -2,14 +2,14 @@
 
 namespace WildFoundry\CodeWeaver\Compiler\Steps;
 
-use WildFoundry\CodeWeaver\Compiler\StepInterface;
+use WildFoundry\CodeWeaver\Compiler\AbstractStep;
 use WildFoundry\CodeWeaver\Data\EntityDefinition;
 
 /**
  * Validates the entity definition before any file is written.
  * Checks naming, reserved words, and cross-field coherence.
  */
-class ValidateStep implements StepInterface
+class ValidateStep extends AbstractStep
 {
     // PHP reserved words that cannot be used as class names
     private const PHP_RESERVED = [

@@ -1,101 +1,118 @@
 # WildFoundry CodeWeaver
 
-Visual entity builder and code compiler for Laravel 12+.
+Visual entity builder, drag & drop screen builder and code compiler for Laravel 12+ / Livewire 3.
+
+CodeWeaver is a Low-Code Studio embedded in your host application:
+
+- **Data Models** (immutable modules): design tables/fields visually, compile to migrations,
+  Eloquent models, Livewire components and Blade views.
+- **Screens** (standard modules): build pages with drag & drop, bind elements to entity
+  fields, inject raw HTML/CSS, compile to Blade + routes + menu entries.
+- **Users & Rights** (standard module): roles, permissions and Laravel Gate integration.
+
+---
 
 ## Installation
 
 ```bash
-# 1. Add the package to your project (path repository during dev)
 composer require wildfoundry/codeweaver
-
-# 2. Initialize CodeWeaver
 php artisan weave:init
-
-# Optional: create a dev admin user
-php artisan weave:init --seed
+php artisan weave:init --seed   # optional: creates a dev admin user (role: admin)
 ```
 
-## Setup (one-time)
-
-Add the studio routes to your application. In `routes/web.php`, the package auto-registers
-its routes via the ServiceProvider. Nothing to add manually.
-
-The studio is accessible at: **`/studio`**
-
-Access requires authentication. Use `php artisan weave:init --seed` to create a dev user,
-or use any existing user from your application.
+The Studio is available at **`/studio`** and requires authentication.
 
 ---
 
-## Usage
+## Module types
 
-### Via the Studio (GUI)
+| Type        | Behaviour                                                                 |
+|-------------|---------------------------------------------------------------------------|
+| `standard`  | Fully editable. Recompiling regenerates the artefacts.                    |
+| `immutable` | Data definitions. **Locked at first successful compile** — the schema can |
+|             | no longer be edited or deleted from the Studio (`ImmutableModuleException`). |
 
-1. Navigate to `/studio`
-2. Go to **Development > Entities**
-3. Click **New Entity**, define your fields, save
-4. Run the compiler: `php artisan weave:make {EntityName}`
-5. Apply the migration: `php artisan migrate`
+Choose the module type in the entity editor. Use `immutable` for your stable
+business tables, `standard` while prototyping.
 
-### Via CLI only
+---
+
+## The Studio
+
+- **Development → Data Models** — entity editor: name (auto-derived table name),
+  fields (name, SQL type, label, nullable, unique), timestamps, module type.
+  *Save* persists the schema JSON (`storage/codeweaver/schemas/{uuid}.schema.json`,
+  versioned); **⚡ Compile** runs the full pipeline.
+- **Development → Screens** — drag & drop builder:
+  - Palette: headings, text, divider, card, input, textarea, select, checkbox,
+    button, raw HTML.
+  - Canvas: reorder by dragging (SortableJS), duplicate/remove elements.
+  - Config panel per element: label, **bind to a DB field** of the chosen entity,
+    input type, options, required, custom **CSS classes**, **raw HTML**.
+  - **⚡ Save & Compile** generates the Blade view, routes and menu entry.
+- **Settings → Users & Rights** — assign roles to users, toggle permissions per role.
+
+## Users & Rights
+
+Roles and permissions live in `builder_roles` / `builder_permissions` and are
+bridged to Laravel's Gate by `AccessManager`:
+
+- Seeded roles: `admin` (all permissions), `developer`, `viewer`.
+- Abilities are permission slugs: `studio.entities.manage`, `studio.views.manage`,
+  `studio.users.manage`, `studio.roles.manage`, `studio.application.use`.
+- In Blade or PHP: `@can('studio.views.manage')` / `$user->can('...')`.
+- Route protection: `->middleware('codeweaver.can:studio.views.manage')`.
+
+## Compilation pipeline
+
+```
+ValidateStep → ConflictCheckStep → MigrationGeneratorStep → ModelGeneratorStep
+→ LivewireGeneratorStep → BladeGeneratorStep → RouteRegistrationStep → MenuRegistrationStep
+```
+
+- On failure, every step already executed is rolled back: generated files are
+  deleted and the menu entry (if created) is removed.
+- On success, the entity is marked `compiled` (immutable modules get locked).
+- Add `--migrate` (CLI) to run `php artisan migrate` after a successful compile.
+
+## CLI
 
 ```bash
-# Compile from a JSON file
-php artisan weave:make storage/codeweaver/schemas/invoice.json
-
-# Or by entity name (after saving via Studio)
-php artisan weave:make Invoice
-
-# List all entities
-php artisan weave:list
-
-# Rollback a schema to a previous version
+php artisan weave:make Invoice            # compile from Studio-saved schema
+php artisan weave:make Invoice --migrate  # compile + migrate
+php artisan weave:list                    # list entities
 php artisan weave:rollback {uuid} --version=2
 ```
 
----
-
 ## Generated output
-
-All generated code is isolated under `App\BuilderGenerated\`:
 
 ```
 app/BuilderGenerated/
-├── Models/
-│   └── Invoice.php
-└── Http/Livewire/
-    └── Invoices/
-        ├── IndexInvoices.php
-        ├── CreateInvoice.php
-        └── EditInvoice.php
+├── Models/{Entity}.php
+└── Http/Livewire/{Entities}/{Index,Create,Edit}…php
 
 resources/views/builder-generated/
-└── invoices/
-    ├── index.blade.php
-    ├── create.blade.php
-    └── edit.blade.php
+├── {entities}/…blade.php          # CRUD views
+└── screens/{slug}.blade.php       # compiled drag & drop screens
 
-database/migrations/
-└── 2025_xx_xx_create_invoices_table.php
-
-routes/codeweaver.php  ← auto-included, never touches web.php
+database/migrations/…php
+routes/codeweaver.php              # never touches web.php
 ```
 
-To extend a generated model without losing your changes on recompile:
+Screens compiled from the builder are served at `/s/{slug}` (`GET` renders,
+`POST /s/{slug}/submit` persists bound fields through the entity's generated model).
+
+Extend a generated model in your own namespace without losing changes:
 
 ```php
-// app/Models/Invoice.php  (your own file, never touched by CodeWeaver)
-namespace App\Models;
-
+// app/Models/Invoice.php — never touched by CodeWeaver
 use App\BuilderGenerated\Models\Invoice as BaseInvoice;
 
 class Invoice extends BaseInvoice
 {
-    // Your custom accessors, relations, etc.
+    // your accessors, relations…
 }
 ```
-
----
 
 ## Schema JSON format
 
@@ -105,37 +122,16 @@ class Invoice extends BaseInvoice
     "entity": {
         "name": "Invoice",
         "table": "invoices",
-        "timestamps": true
+        "timestamps": true,
+        "module_type": "immutable"
     },
     "fields": [
-        {
-            "name": "number",
-            "type": "string",
-            "length": 50,
-            "nullable": false,
-            "unique": true,
-            "label": "Invoice Number"
-        },
-        {
-            "name": "amount",
-            "type": "decimal",
-            "precision": 10,
-            "scale": 2,
-            "nullable": false,
-            "default": "0.00"
-        },
-        {
-            "name": "status",
-            "type": "enum",
-            "values": ["draft", "sent", "paid", "cancelled"],
-            "nullable": false,
-            "default": "draft"
-        }
+        { "name": "number", "type": "string", "length": 50, "unique": true, "label": "Invoice Number" },
+        { "name": "amount", "type": "decimal", "precision": 10, "scale": 2, "default": "0.00" },
+        { "name": "status", "type": "enum", "values": ["draft", "sent", "paid"], "default": "draft" }
     ]
 }
 ```
-
-### Supported field types
 
 | Type | DB Column | Eloquent Cast | UI Component |
 |---|---|---|---|
@@ -150,10 +146,7 @@ class Invoice extends BaseInvoice
 | `uuid` | CHAR(36) | — | readonly |
 | `json` | JSON | array | — |
 
----
-
 ## Production safety
 
-CodeWeaver **cannot** run in production. The ServiceProvider registers nothing
-when `APP_ENV=production`. This is enforced at boot time and cannot be bypassed
-via config without modifying source code.
+CodeWeaver registers nothing when `APP_ENV=production` (enforced in the
+ServiceProvider, `weave:init` and `weave:make` both refuse to run).
