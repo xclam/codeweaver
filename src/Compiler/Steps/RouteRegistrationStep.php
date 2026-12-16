@@ -3,7 +3,7 @@
 namespace WildFoundry\CodeWeaver\Compiler\Steps;
 
 use Illuminate\Support\Facades\File;
-use WildFoundry\CodeWeaver\Compiler\StepInterface;
+use WildFoundry\CodeWeaver\Compiler\AbstractStep;
 use WildFoundry\CodeWeaver\Data\EntityDefinition;
 
 /**
@@ -17,7 +17,7 @@ use WildFoundry\CodeWeaver\Data\EntityDefinition;
  * The generated routes/codeweaver.php is structured as a keyed array of route blocks
  * so individual entity routes can be identified and replaced on re-deploy.
  */
-class RouteRegistrationStep implements StepInterface
+class RouteRegistrationStep extends AbstractStep
 {
     private const ROUTE_FILE = 'codeweaver.php';
 
@@ -51,6 +51,8 @@ class RouteRegistrationStep implements StepInterface
         }
 
         File::put($routePath, $content);
+
+        $context['route_index'] = $definition->lowerPluralName() . '.index';
 
         return ['route_file_path' => $routePath];
     }

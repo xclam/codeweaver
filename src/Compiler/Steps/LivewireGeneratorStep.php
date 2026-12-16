@@ -3,11 +3,11 @@
 namespace WildFoundry\CodeWeaver\Compiler\Steps;
 
 use Illuminate\Support\Facades\File;
-use WildFoundry\CodeWeaver\Compiler\StepInterface;
+use WildFoundry\CodeWeaver\Compiler\AbstractStep;
 use WildFoundry\CodeWeaver\Data\EntityDefinition;
 use WildFoundry\CodeWeaver\Services\StubRenderer;
 
-class LivewireGeneratorStep implements StepInterface
+class LivewireGeneratorStep extends AbstractStep
 {
     public function __construct(private readonly StubRenderer $renderer) {}
 
@@ -20,14 +20,14 @@ class LivewireGeneratorStep implements StepInterface
     {
         $results = [];
 
-        $results = array_merge($results, $this->generateIndex($definition));
-        $results = array_merge($results, $this->generateCreate($definition));
-        $results = array_merge($results, $this->generateEdit($definition));
+        $results = array_merge($results, $this->generateIndex($definition, $context));
+        $results = array_merge($results, $this->generateCreate($definition, $context));
+        $results = array_merge($results, $this->generateEdit($definition, $context));
 
         return $results;
     }
 
-    private function generateIndex(EntityDefinition $definition): array
+    private function generateIndex(EntityDefinition $definition, array &$context): array
     {
         $firstSearchableField = $definition->fields->firstWhere('searchable', true)?->name
             ?? $definition->fields->first()?->name
@@ -43,10 +43,10 @@ class LivewireGeneratorStep implements StepInterface
             'firstSearchField' => $firstSearchableField,
         ]);
 
-        return ['livewire_index_path' => $this->writeClass($definition, 'Index' . $definition->pluralName(), $content)];
+        return ['livewire_index_path' => $this->writeClass($definition, $context, 'Index' . $definition->pluralName(), $content)];
     }
 
-    private function generateCreate(EntityDefinition $definition): array
+    private function generateCreate(EntityDefinition $definition, array &$context): array
     {
         $properties = $this->renderProperties($definition);
         $rules      = $this->renderRules($definition);
@@ -64,10 +64,10 @@ class LivewireGeneratorStep implements StepInterface
             'syncBlock'    => $syncBlock,
         ]);
 
-        return ['livewire_create_path' => $this->writeClass($definition, 'Create' . $definition->name, $content)];
+        return ['livewire_create_path' => $this->writeClass($definition, $context, 'Create' . $definition->name, $content)];
     }
 
-    private function generateEdit(EntityDefinition $definition): array
+    private function generateEdit(EntityDefinition $definition, array &$context): array
     {
         $properties   = $this->renderProperties($definition);
         $rules        = $this->renderRules($definition);
@@ -87,7 +87,7 @@ class LivewireGeneratorStep implements StepInterface
             'syncBlock'    => $syncBlock,
         ]);
 
-        return ['livewire_edit_path' => $this->writeClass($definition, 'Edit' . $definition->name, $content)];
+        return ['livewire_edit_path' => $this->writeClass($definition, $context, 'Edit' . $definition->name, $content)];
     }
 
     // -------------------------------------------------------------------------
@@ -140,13 +140,14 @@ class LivewireGeneratorStep implements StepInterface
     // Filesystem helpers
     // -------------------------------------------------------------------------
 
-    private function writeClass(EntityDefinition $definition, string $className, string $content): string
+    private function writeClass(EntityDefinition $definition, array &$context, string $className, string $content): string
     {
         $dir  = "{$definition->namespacePath}/Http/Livewire/{$definition->pluralName()}";
         $path = "{$dir}/{$className}.php";
 
         File::ensureDirectoryExists($dir);
         File::put($path, $content);
+        $this->trackFile($context, $path);
 
         return $path;
     }

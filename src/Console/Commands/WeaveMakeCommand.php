@@ -4,7 +4,6 @@ namespace WildFoundry\CodeWeaver\Console\Commands;
 
 use Illuminate\Console\Command;
 use WildFoundry\CodeWeaver\Compiler\CompilerPipeline;
-use WildFoundry\CodeWeaver\Data\EntityDefinition;
 use WildFoundry\CodeWeaver\Exceptions\CompilationException;
 use WildFoundry\CodeWeaver\Services\SchemaProcessor;
 
@@ -42,20 +41,18 @@ class WeaveMakeCommand extends Command
 
         // ── Résolution du schéma ──────────────────────────────────────────────
         try {
-            $schema = $this->schemaProcessor->resolve($input);
+            $entity = $this->schemaProcessor->load($input);
         } catch (\Throwable $e) {
             $this->error("Schéma introuvable : {$e->getMessage()}");
             return self::FAILURE;
         }
-
-        $entity = EntityDefinition::fromArray($schema);
 
         // ── Confirmation interactive ──────────────────────────────────────────
         if (! $this->option('force')) {
             $runMigrate = $this->option('migrate');
             $migrateHint = $runMigrate ? ' <fg=yellow>+ artisan migrate</>' : '';
 
-            $this->info("Entité   : <fg=cyan>{$entity->className}</>");
+            $this->info("Entité   : <fg=cyan>{$entity->name}</>");
             $this->info("Table    : <fg=cyan>{$entity->tableName}</>");
             $this->info("Champs   : " . count($entity->fields));
             $this->info("Actions  : compilation{$migrateHint}");
@@ -74,7 +71,7 @@ class WeaveMakeCommand extends Command
             $result = $this->pipeline->run($entity, $runMigrate);
         } catch (CompilationException $e) {
             $this->error('');
-            $this->error("❌  Échec lors de [{$e->getStep()}] : {$e->getMessage()}");
+            $this->error("❌  Échec lors de [{$e->step}] : {$e->reason}");
             $this->error('   Les fichiers éventuellement créés ont été supprimés (rollback).');
             return self::FAILURE;
         }

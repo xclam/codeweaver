@@ -4,12 +4,12 @@ namespace WildFoundry\CodeWeaver\Compiler\Steps;
 
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Str;
-use WildFoundry\CodeWeaver\Compiler\StepInterface;
+use WildFoundry\CodeWeaver\Compiler\AbstractStep;
 use WildFoundry\CodeWeaver\Data\EntityDefinition;
 use WildFoundry\CodeWeaver\Data\FieldDefinition;
 use WildFoundry\CodeWeaver\Services\StubRenderer;
 
-class BladeGeneratorStep implements StepInterface
+class BladeGeneratorStep extends AbstractStep
 {
     public function __construct(private readonly StubRenderer $renderer) {}
 
@@ -22,14 +22,14 @@ class BladeGeneratorStep implements StepInterface
     {
         $results = [];
 
-        $results = array_merge($results, $this->generateIndexView($definition));
-        $results = array_merge($results, $this->generateFormView($definition, 'create'));
-        $results = array_merge($results, $this->generateFormView($definition, 'edit'));
+        $results = array_merge($results, $this->generateIndexView($definition, $context));
+        $results = array_merge($results, $this->generateFormView($definition, $context, 'create'));
+        $results = array_merge($results, $this->generateFormView($definition, $context, 'edit'));
 
         return $results;
     }
 
-    private function generateIndexView(EntityDefinition $definition): array
+    private function generateIndexView(EntityDefinition $definition, array &$context): array
     {
         $headerCells = $definition->fields
             ->map(fn($f) => "                <th class=\"px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider\">{$f->label}</th>")
@@ -54,10 +54,10 @@ class BladeGeneratorStep implements StepInterface
             'dataCells'    => $dataCells,
         ]);
 
-        return ['blade_index_path' => $this->writeView($definition, 'index', $content)];
+        return ['blade_index_path' => $this->writeView($definition, $context, 'index', $content)];
     }
 
-    private function generateFormView(EntityDefinition $definition, string $action): array
+    private function generateFormView(EntityDefinition $definition, array &$context, string $action): array
     {
         $isEdit     = $action === 'edit';
         $titleLabel = $isEdit
@@ -79,7 +79,7 @@ class BladeGeneratorStep implements StepInterface
             'deleteButton' => $isEdit ? $this->renderDeleteButton() : '',
         ]);
 
-        return ["blade_{$action}_path" => $this->writeView($definition, $action, $content)];
+        return ["blade_{$action}_path" => $this->writeView($definition, $context, $action, $content)];
     }
 
     private function renderFormInput(FieldDefinition $field): string
@@ -172,13 +172,14 @@ class BladeGeneratorStep implements StepInterface
         HTML;
     }
 
-    private function writeView(EntityDefinition $definition, string $action, string $content): string
+    private function writeView(EntityDefinition $definition, array &$context, string $action, string $content): string
     {
         $dir  = resource_path("views/builder-generated/{$definition->lowerPluralName()}");
         $path = "{$dir}/{$action}.blade.php";
 
         File::ensureDirectoryExists($dir);
         File::put($path, $content);
+        $this->trackFile($context, $path);
 
         return $path;
     }

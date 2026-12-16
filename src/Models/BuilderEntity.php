@@ -14,15 +14,22 @@ class BuilderEntity extends Model
         'uuid',
         'name',
         'table_name',
-        'schema_path',
-        'is_compiled',
+        'status',
+        'module_type',
+        'locked_at',
         'compiled_at',
     ];
 
     protected $casts = [
-        'is_compiled' => 'boolean',
+        'locked_at'   => 'datetime',
         'compiled_at' => 'datetime',
     ];
+
+    public const STATUS_DRAFT   = 'draft';
+    public const STATUS_COMPILED = 'compiled';
+
+    public const MODULE_IMMUTABLE = 'immutable';
+    public const MODULE_STANDARD  = 'standard';
 
     // -------------------------------------------------------------------------
     // Scopes
@@ -30,12 +37,17 @@ class BuilderEntity extends Model
 
     public function scopeCompiled($query)
     {
-        return $query->where('is_compiled', true);
+        return $query->where('status', self::STATUS_COMPILED);
     }
 
     public function scopeDraft($query)
     {
-        return $query->where('is_compiled', false);
+        return $query->where('status', self::STATUS_DRAFT);
+    }
+
+    public function scopeImmutable($query)
+    {
+        return $query->where('module_type', self::MODULE_IMMUTABLE);
     }
 
     public function scopeSearch($query, string $term)
@@ -61,10 +73,27 @@ class BuilderEntity extends Model
 
     /**
      * Resolve the absolute path to the JSON schema file.
+     * The path is derived from the UUID — the single stable key shared
+     * with SchemaProcessor.
      */
     public function absoluteSchemaPath(): string
     {
-        return storage_path('codeweaver/schemas/' . $this->schema_path);
+        return storage_path('codeweaver/schemas/' . $this->uuid . '.schema.json');
+    }
+
+    public function isCompiled(): bool
+    {
+        return $this->status === self::STATUS_COMPILED;
+    }
+
+    /**
+     * Immutable modules (data definitions) are locked once compiled:
+     * their schema can no longer be edited from the Studio.
+     */
+    public function isLocked(): bool
+    {
+        return $this->module_type === self::MODULE_IMMUTABLE
+            && $this->locked_at !== null;
     }
 
     /**

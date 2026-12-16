@@ -19,7 +19,7 @@
                 </div>
             </div>
 
-            <a href="{{ route('codeweaver.studio.entities.create') }}"
+            <a href="{{ route('codeweaver.studio.development.entities.create') }}"
                class="bg-indigo-600 hover:bg-indigo-700 text-white px-4 py-2 rounded text-sm font-bold uppercase tracking-wider transition flex items-center shadow-sm">
                 <span class="mr-1 text-lg leading-none">+</span> New Entity
             </a>
@@ -55,7 +55,7 @@
                     @forelse($entities as $entity)
                         <tr wire:key="{{ $entity->id }}" class="hover:bg-indigo-50/30 transition-colors">
                             <td class="px-6 py-4 whitespace-nowrap">
-                                <a href="{{ route('codeweaver.studio.entities.edit', $entity->id) }}"
+                                <a href="{{ route('codeweaver.studio.development.entities.edit', $entity->uuid) }}"
                                    class="text-sm font-bold text-indigo-600 hover:underline">
                                     {{ $entity->name }}
                                 </a>
@@ -64,7 +64,7 @@
                                 {{ $entity->table_name }}
                             </td>
                             <td class="px-6 py-4 whitespace-nowrap">
-                                @if($entity->is_compiled)
+                                @if($entity->status === 'compiled')
                                     <span class="px-2.5 py-0.5 rounded-full text-xs font-medium bg-green-100 text-green-800 border border-green-200">
                                         Compiled
                                     </span>
@@ -78,7 +78,7 @@
                                 {{ $entity->compiled_at?->diffForHumans() ?? '—' }}
                             </td>
                             <td class="px-6 py-4 whitespace-nowrap text-right text-sm font-medium space-x-3">
-                                <a href="{{ route('codeweaver.studio.entities.edit', $entity->id) }}"
+                                <a href="{{ route('codeweaver.studio.development.entities.edit', $entity->uuid) }}"
                                    class="text-gray-400 hover:text-indigo-600 transition">Edit</a>
                                 <button wire:click="deleteEntity({{ $entity->id }})"
                                         wire:confirm="Delete '{{ $entity->name }}'? This cannot be undone."
@@ -95,7 +95,7 @@
                                           d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10"/>
                                 </svg>
                                 <span class="block font-medium text-sm">No entities yet.</span>
-                                <a href="{{ route('codeweaver.studio.entities.create') }}"
+                                <a href="{{ route('codeweaver.studio.development.entities.create') }}"
                                    class="mt-1 inline-block text-indigo-600 hover:underline text-sm">
                                     Create your first data model →
                                 </a>

@@ -29,12 +29,12 @@
         <div class="mt-8 max-w-3xl">
             <h2 class="text-sm font-bold text-gray-700 uppercase tracking-widest mb-3">Quick Start</h2>
             <div class="bg-white rounded-lg border border-gray-200 divide-y divide-gray-100">
-                <a href="{{ route('codeweaver.studio.entities.create') }}"
+                <a href="{{ route('codeweaver.studio.development.entities.create') }}"
                    class="flex items-center justify-between px-5 py-4 hover:bg-indigo-50/30 transition group">
                     <span class="text-sm font-medium text-gray-700 group-hover:text-indigo-700">Create a new entity</span>
                     <span class="text-gray-400 group-hover:text-indigo-600">→</span>
                 </a>
-                <a href="{{ route('codeweaver.studio.entities.index') }}"
+                <a href="{{ route('codeweaver.studio.development.entities.index') }}"
                    class="flex items-center justify-between px-5 py-4 hover:bg-indigo-50/30 transition group">
                     <span class="text-sm font-medium text-gray-700 group-hover:text-indigo-700">Manage entities</span>
                     <span class="text-gray-400 group-hover:text-indigo-600">→</span>

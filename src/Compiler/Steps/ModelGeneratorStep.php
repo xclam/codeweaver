@@ -3,11 +3,11 @@
 namespace WildFoundry\CodeWeaver\Compiler\Steps;
 
 use Illuminate\Support\Facades\File;
-use WildFoundry\CodeWeaver\Compiler\StepInterface;
+use WildFoundry\CodeWeaver\Compiler\AbstractStep;
 use WildFoundry\CodeWeaver\Data\EntityDefinition;
 use WildFoundry\CodeWeaver\Services\StubRenderer;
 
-class ModelGeneratorStep implements StepInterface
+class ModelGeneratorStep extends AbstractStep
 {
     public function __construct(private readonly StubRenderer $renderer) {}
 
@@ -40,6 +40,7 @@ class ModelGeneratorStep implements StepInterface
 
         File::ensureDirectoryExists($dir);
         File::put($path, $content);
+        $this->trackFile($context, $path);
 
         return ['model_path' => $path];
     }

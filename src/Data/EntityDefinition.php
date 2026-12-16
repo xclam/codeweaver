@@ -22,10 +22,14 @@ readonly class EntityDefinition
     /** @var Collection<int, FieldDefinition> */
     public Collection $fields;
 
+    public static function fromArray(array $data): self
+    {
+        return new self($data);
+    }
+
     public function __construct(array $data)
     {
-        $this->id           = $data['id'] ?? (string) Str::uuid();
-        $this->name         = $data['entity']['name'];
+        $this->id           = $data['id'] ?? (string) Str::uuid();        $this->name         = $data['entity']['name'];
         $this->tableName    = $data['entity']['table']
             ?? Str::snake(Str::plural($this->name));
         $this->hasTimestamps = $data['entity']['timestamps'] ?? true;

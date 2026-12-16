@@ -7,41 +7,72 @@
         <p class="text-xs text-gray-500 mt-0.5">Studio</p>
     </div>
 
-    {{-- ── Navigation fixe — Development ──────────────────────────────── --}}
-    <div>
+    {{-- ── Dashboard ──────────────────────────────────────────────────── --}}
+    <a href="{{ route('codeweaver.studio.dashboard') }}"
+       @class([
+           'flex items-center gap-2.5 px-3 py-2 rounded-md text-sm font-medium transition-colors',
+           'bg-gray-800 text-white'  => request()->routeIs('codeweaver.studio.dashboard'),
+           'hover:bg-gray-800 hover:text-white' => ! request()->routeIs('codeweaver.studio.dashboard'),
+       ])>
+        <x-heroicon-o-home class="h-4 w-4 shrink-0" />
+        Dashboard
+    </a>
+
+    {{-- ── Development ─────────────────────────────────────────────────── --}}
+    <div class="mt-2">
         <p class="px-3 text-xs font-semibold text-gray-500 uppercase tracking-wider mb-1">
-            Développement
+            Development
         </p>
 
-        <a href="{{ route('studio.development.entities') }}"
+        <a href="{{ route('codeweaver.studio.development.entities.index') }}"
            @class([
                'flex items-center gap-2.5 px-3 py-2 rounded-md text-sm font-medium transition-colors',
-               'bg-gray-800 text-white'  => request()->routeIs('studio.development.*'),
-               'hover:bg-gray-800 hover:text-white' => ! request()->routeIs('studio.development.*'),
+               'bg-gray-800 text-white'  => request()->routeIs('codeweaver.studio.development.entities.*'),
+               'hover:bg-gray-800 hover:text-white' => ! request()->routeIs('codeweaver.studio.development.entities.*'),
            ])>
             <x-heroicon-o-squares-plus class="h-4 w-4 shrink-0" />
-            Entités
+            Data Models
         </a>
-    </div>
 
-    {{-- ── Navigation fixe — Settings ─────────────────────────────────── --}}
-    <div class="mt-4">
-        <p class="px-3 text-xs font-semibold text-gray-500 uppercase tracking-wider mb-1">
-            Paramètres
-        </p>
-
-        <a href="{{ route('studio.settings.profile') }}"
+        <a href="{{ route('codeweaver.studio.development.views.index') }}"
            @class([
                'flex items-center gap-2.5 px-3 py-2 rounded-md text-sm font-medium transition-colors',
-               'bg-gray-800 text-white'  => request()->routeIs('studio.settings.*'),
-               'hover:bg-gray-800 hover:text-white' => ! request()->routeIs('studio.settings.*'),
+               'bg-gray-800 text-white'  => request()->routeIs('codeweaver.studio.development.views.*'),
+               'hover:bg-gray-800 hover:text-white' => ! request()->routeIs('codeweaver.studio.development.views.*'),
            ])>
-            <x-heroicon-o-user-circle class="h-4 w-4 shrink-0" />
-            Mon profil
+            <x-heroicon-o-window class="h-4 w-4 shrink-0" />
+            Screens
         </a>
     </div>
 
-    {{-- ── Section Application (dynamique) ────────────────────────────── --}}
+    {{-- ── Settings ────────────────────────────────────────────────────── --}}
+    <div class="mt-4">
+        <p class="px-3 text-xs font-semibold text-gray-500 uppercase tracking-wider mb-1">
+            Settings
+        </p>
+
+        <a href="{{ route('codeweaver.studio.settings.access') }}"
+           @class([
+               'flex items-center gap-2.5 px-3 py-2 rounded-md text-sm font-medium transition-colors',
+               'bg-gray-800 text-white'  => request()->routeIs('codeweaver.studio.settings.access'),
+               'hover:bg-gray-800 hover:text-white' => ! request()->routeIs('codeweaver.studio.settings.access'),
+           ])>
+            <x-heroicon-o-lock-closed class="h-4 w-4 shrink-0" />
+            Users &amp; Rights
+        </a>
+
+        <a href="{{ route('codeweaver.studio.settings.account') }}"
+           @class([
+               'flex items-center gap-2.5 px-3 py-2 rounded-md text-sm font-medium transition-colors',
+               'bg-gray-800 text-white'  => request()->routeIs('codeweaver.studio.settings.account'),
+               'hover:bg-gray-800 hover:text-white' => ! request()->routeIs('codeweaver.studio.settings.account'),
+           ])>
+            <x-heroicon-o-user-circle class="h-4 w-4 shrink-0" />
+            My profile
+        </a>
+    </div>
+
+    {{-- ── Application (dynamic — compiled entities & screens) ─────────── --}}
     @if ($applicationMenuItems->isNotEmpty())
         <div class="mt-4">
             <p class="px-3 text-xs font-semibold text-gray-500 uppercase tracking-wider mb-1">
@@ -51,10 +82,9 @@
             @foreach ($applicationMenuItems as $item)
                 @php
                     $isActive = $item->route_name && request()->routeIs($item->route_name . '*');
-                    $href     = $item->route_name ? route($item->route_name) : '#';
                 @endphp
 
-                <a href="{{ $href }}"
+                <a href="{{ $item->route_name ? route($item->route_name) : '#' }}"
                    @class([
                        'flex items-center gap-2.5 px-3 py-2 rounded-md text-sm font-medium transition-colors',
                        'bg-indigo-700 text-white'   => $isActive,
@@ -77,13 +107,13 @@
 
     {{-- ── Spacer + Logout ─────────────────────────────────────────────── --}}
     <div class="mt-auto pt-4 border-t border-gray-700">
-        <form method="POST" action="{{ route('studio.logout') }}">
+        <form method="POST" action="{{ route('codeweaver.logout') }}">
             @csrf
             <button type="submit"
                     class="flex items-center gap-2.5 px-3 py-2 w-full rounded-md text-sm font-medium
                            text-gray-400 hover:bg-gray-800 hover:text-white transition-colors">
                 <x-heroicon-o-arrow-left-on-rectangle class="h-4 w-4 shrink-0" />
-                Déconnexion
+                Logout
             </button>
         </form>
     </div>
