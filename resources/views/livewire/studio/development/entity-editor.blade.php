@@ -1,0 +1,196 @@
+<div class="flex flex-col h-full bg-gray-100">
+
+    {{-- Sticky toolbar --}}
+    <header class="bg-white border-b border-gray-300 py-2 px-4 flex justify-between items-center sticky top-0 z-20 shadow-sm">
+        <div class="flex items-center space-x-2">
+            <button wire:click="save"
+                    wire:loading.attr="disabled"
+                    class="bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50 text-white px-4 py-1.5 rounded shadow-sm text-sm font-bold uppercase tracking-wider transition">
+                <span wire:loading.remove wire:target="save">Save</span>
+                <span wire:loading wire:target="save">Saving…</span>
+            </button>
+            <button wire:click="discard"
+                    class="bg-white border border-gray-300 text-gray-700 px-4 py-1.5 rounded shadow-sm text-sm font-bold uppercase tracking-wider hover:bg-gray-50 transition">
+                Cancel
+            </button>
+        </div>
+
+        <div class="flex items-center gap-3">
+            <span class="text-[10px] font-bold uppercase tracking-widest {{ $isCompiled ? 'text-green-600' : 'text-orange-500' }}">
+                ● {{ $isCompiled ? 'Compiled' : 'Draft' }}
+            </span>
+
+            @if($entityId)
+                <button wire:click="confirmDelete"
+                        wire:confirm="Delete '{{ $name }}'? This cannot be undone."
+                        class="text-red-500 hover:bg-red-50 px-3 py-1.5 rounded text-sm font-medium transition">
+                    Delete
+                </button>
+            @endif
+        </div>
+    </header>
+
+    <div class="flex-1 overflow-y-auto p-4 md:p-8">
+
+        {{-- Flash messages --}}
+        @if(session('status'))
+            <div class="mb-4 px-4 py-3 bg-green-50 border border-green-200 text-green-700 text-sm rounded">
+                {{ session('status') }}
+            </div>
+        @endif
+
+        <div class="max-w-6xl mx-auto bg-white shadow-sm border border-gray-200 rounded min-h-[80vh]">
+
+            {{-- Entity header --}}
+            <div class="px-8 py-8 border-b border-gray-100">
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-8">
+
+                    {{-- Entity name --}}
+                    <div>
+                        <label class="block text-[10px] font-bold text-gray-400 uppercase tracking-widest mb-1">
+                            Entity Name (Class)
+                        </label>
+                        <input type="text"
+                               wire:model.live.debounce.400ms="name"
+                               placeholder="e.g. Invoice"
+                               class="w-full text-3xl font-bold border-none focus:ring-0 p-0 placeholder-gray-200 text-gray-800">
+                        @error('name')
+                            <p class="mt-1 text-xs text-red-500">{{ $message }}</p>
+                        @enderror
+                    </div>
+
+                    {{-- Table name --}}
+                    <div class="border-l border-gray-100 pl-8">
+                        <label class="block text-[10px] font-bold text-gray-500 uppercase tracking-wider mb-1">
+                            Database Table
+                        </label>
+                        <input type="text"
+                               wire:model.live="tableName"
+                               class="block w-full border-gray-300 rounded-md shadow-sm focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm font-mono">
+                        @error('tableName')
+                            <p class="mt-1 text-xs text-red-500">{{ $message }}</p>
+                        @enderror
+
+                        <div class="mt-4">
+                            <label class="flex items-center space-x-3 cursor-pointer">
+                                <input type="checkbox"
+                                       wire:model="hasTimestamps"
+                                       class="h-4 w-4 text-indigo-600 border-gray-300 rounded">
+                                <span class="text-sm text-gray-700 font-medium">Timestamps (created_at / updated_at)</span>
+                            </label>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            {{-- Fields tab --}}
+            <div class="mt-0" x-data="{ tab: 'fields' }">
+                <div class="border-b border-gray-200 px-8">
+                    <nav class="flex -mb-px space-x-8">
+                        <button @click="tab = 'fields'"
+                                :class="tab === 'fields' ? 'border-indigo-500 text-indigo-600' : 'border-transparent text-gray-500 hover:text-gray-700'"
+                                class="whitespace-nowrap py-4 px-1 border-b-2 font-bold text-xs uppercase tracking-widest transition">
+                            Fields
+                        </button>
+                    </nav>
+                </div>
+
+                <div x-show="tab === 'fields'">
+                    @error('fields')
+                        <p class="px-8 pt-3 text-xs text-red-500">{{ $message }}</p>
+                    @enderror
+
+                    <table class="min-w-full divide-y divide-gray-100">
+                        <thead class="bg-gray-50/50">
+                            <tr>
+                                <th class="w-8 px-2 py-3"></th>{{-- drag handle placeholder --}}
+                                <th class="px-6 py-3 text-left text-[10px] font-bold text-gray-400 uppercase tracking-widest">Column (DB)</th>
+                                <th class="px-4 py-3 text-left text-[10px] font-bold text-gray-400 uppercase tracking-widest">Label</th>
+                                <th class="px-4 py-3 text-left text-[10px] font-bold text-gray-400 uppercase tracking-widest">Type</th>
+                                <th class="px-4 py-3 text-center text-[10px] font-bold text-gray-400 uppercase tracking-widest">Nullable</th>
+                                <th class="px-4 py-3 text-center text-[10px] font-bold text-gray-400 uppercase tracking-widest">Unique</th>
+                                <th class="px-4 py-3 w-20"></th>
+                            </tr>
+                        </thead>
+                        <tbody class="divide-y divide-gray-100">
+                            @foreach($fields as $index => $field)
+                                <tr wire:key="field-{{ $index }}" class="group hover:bg-gray-50/80 transition-colors">
+
+                                    {{-- Reorder --}}
+                                    <td class="px-2 py-2 text-center">
+                                        <div class="flex flex-col gap-0.5 opacity-0 group-hover:opacity-100 transition">
+                                            <button wire:click="moveFieldUp({{ $index }})" class="text-gray-300 hover:text-gray-600 leading-none" title="Move up">↑</button>
+                                            <button wire:click="moveFieldDown({{ $index }})" class="text-gray-300 hover:text-gray-600 leading-none" title="Move down">↓</button>
+                                        </div>
+                                    </td>
+
+                                    {{-- Name --}}
+                                    <td class="px-6 py-2">
+                                        <input type="text"
+                                               wire:model="fields.{{ $index }}.name"
+                                               placeholder="e.g. price_ht"
+                                               class="w-full border-none focus:ring-0 text-sm font-mono bg-transparent p-1 rounded hover:bg-gray-100 focus:bg-gray-100">
+                                        @error("fields.{$index}.name")
+                                            <p class="text-xs text-red-500">{{ $message }}</p>
+                                        @enderror
+                                    </td>
+
+                                    {{-- Label --}}
+                                    <td class="px-4 py-2">
+                                        <input type="text"
+                                               wire:model="fields.{{ $index }}.label"
+                                               placeholder="Auto"
+                                               class="w-full border-none focus:ring-0 text-sm bg-transparent p-1 rounded hover:bg-gray-100 focus:bg-gray-100">
+                                    </td>
+
+                                    {{-- Type --}}
+                                    <td class="px-4 py-2">
+                                        <select wire:model="fields.{{ $index }}.type"
+                                                class="w-full border-none focus:ring-0 text-sm bg-transparent p-1 rounded hover:bg-gray-100 focus:bg-gray-100 cursor-pointer">
+                                            @foreach($this->availableTypes as $value => $label)
+                                                <option value="{{ $value }}">{{ $label }}</option>
+                                            @endforeach
+                                        </select>
+                                    </td>
+
+                                    {{-- Nullable --}}
+                                    <td class="px-4 py-2 text-center">
+                                        <input type="checkbox"
+                                               wire:model="fields.{{ $index }}.nullable"
+                                               class="h-4 w-4 text-indigo-600 border-gray-300 rounded focus:ring-indigo-500">
+                                    </td>
+
+                                    {{-- Unique --}}
+                                    <td class="px-4 py-2 text-center">
+                                        <input type="checkbox"
+                                               wire:model="fields.{{ $index }}.unique"
+                                               class="h-4 w-4 text-indigo-600 border-gray-300 rounded focus:ring-indigo-500">
+                                    </td>
+
+                                    {{-- Delete --}}
+                                    <td class="px-4 py-2 text-right">
+                                        <button wire:click="removeField({{ $index }})"
+                                                class="text-gray-300 hover:text-red-500 transition opacity-0 group-hover:opacity-100">
+                                            <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                                      d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/>
+                                            </svg>
+                                        </button>
+                                    </td>
+                                </tr>
+                            @endforeach
+                        </tbody>
+                    </table>
+
+                    <div class="px-8 py-4 bg-gray-50/50 border-t border-gray-100">
+                        <button wire:click="addField"
+                                class="text-indigo-600 hover:text-indigo-800 text-xs font-bold uppercase tracking-widest flex items-center gap-1 transition">
+                            <span class="text-base">+</span> Add Field
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+        </div>
+    </div>
+</div>
