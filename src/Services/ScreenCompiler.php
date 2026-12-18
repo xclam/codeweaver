@@ -278,7 +278,7 @@ class ScreenCompiler
         $slug   = $view->slug;
         $block  = <<<PHP
         {$startMarker}
-        Route::middleware(['web', 'auth'])->group(function () {
+        Route::middleware(['web', 'codeweaver.auth'])->group(function () {
             Route::get('/s/{$slug}',         \\WildFoundry\\CodeWeaver\\Http\\Controllers\\ScreenController::class . '@render')->name('screen.{$slug}');
             Route::post('/s/{$slug}/submit', \\WildFoundry\\CodeWeaver\\Http\\Controllers\\ScreenController::class . '@store')->name('screen.{$slug}.submit');
         });

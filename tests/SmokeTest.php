@@ -17,7 +17,15 @@ class SmokeTest extends TestCase
 {
     protected function getPackageProviders($app): array
     {
-        return [CodeWeaverServiceProvider::class];
+        return [
+            \Livewire\LivewireServiceProvider::class,
+            CodeWeaverServiceProvider::class,
+        ];
+    }
+
+    protected function getEnvironmentSetUp($app): void
+    {
+        $app['config']->set('app.key', 'base64:2fl+Ktvkfl+Fuz4Qp/A75G2RTiWVA/ZoKZvp6fiiM10=');
     }
 
     private function appBase(string $suffix): string
@@ -135,6 +143,18 @@ class SmokeTest extends TestCase
         $this->assertStringContainsString('screen.invoice-form', $routes);
 
         $this->assertSame('compiled', $view->fresh()->status);
+    }
+
+    /** @test */
+    public function test_studio_redirects_guests_to_codeweaver_login(): void
+    {
+        $this->artisan('migrate', ['--database' => 'testing'])->run();
+
+        // Host apps without a route named "login" must not trigger
+        // RouteNotFoundException — the package guard redirects instead.
+        $response = $this->get('/studio');
+        $response->assertStatus(302);
+        $response->assertRedirect(route('codeweaver.login'));
     }
 
     /** @test */

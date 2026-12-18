@@ -30,7 +30,7 @@ Route::middleware('web')->group(function () {
 // Studio (requires authentication)
 // -------------------------------------------------------------------------
 
-Route::middleware(['web', 'auth'])
+Route::middleware(['web', 'codeweaver.auth'])
     ->prefix('studio')
     ->name('codeweaver.studio.')
     ->group(function () {
