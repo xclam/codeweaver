@@ -83,5 +83,82 @@
             </div>
 
         </div>
+
+        {{-- ── Two-factor authentication ─────────────────────────────────── --}}
+        <div class="border-t border-gray-100 p-8">
+            <h2 class="text-sm font-bold text-gray-700 uppercase tracking-wider mb-4">Two-Factor Authentication</h2>
+
+            @if ($twoFactorEnabled)
+                <div class="flex items-center gap-3 mb-4">
+                    <span class="inline-flex items-center gap-1.5 bg-green-50 border border-green-200 text-green-700 text-xs font-bold px-3 py-1 rounded">
+                        <span class="w-2 h-2 rounded-full bg-green-500"></span> Enabled
+                    </span>
+                    <p class="text-xs text-gray-400">A code from your authenticator app is required at each sign-in.</p>
+                </div>
+
+                @if ($recoveryCodes)
+                    <div class="bg-amber-50 border border-amber-300 rounded p-4 mb-4 max-w-md">
+                        <p class="text-xs font-bold text-amber-800 uppercase tracking-wider mb-2">Recovery codes — shown only once</p>
+                        <div class="grid grid-cols-2 gap-1 font-mono text-sm text-amber-900">
+                            @foreach ($recoveryCodes as $code)
+                                <span>{{ $code }}</span>
+                            @endforeach
+                        </div>
+                        <p class="text-xs text-amber-700 mt-2">Store them safely — each works exactly once if you lose your device.</p>
+                    </div>
+                @endif
+
+                <div class="flex gap-3">
+                    <button wire:click="regenerateRecoveryCodes" wire:loading.attr="disabled"
+                            class="text-[10px] font-bold text-gray-500 uppercase border border-gray-300 px-3 py-1.5 hover:bg-gray-50 rounded transition disabled:opacity-50">
+                        Regenerate recovery codes
+                    </button>
+                    <button wire:click="disableTwoFactor" wire:confirm="Disable two-factor authentication?"
+                            class="text-[10px] font-bold text-red-600 uppercase border border-red-200 px-3 py-1.5 hover:bg-red-50 rounded transition disabled:opacity-50">
+                        Disable 2FA
+                    </button>
+                </div>
+            @elseif ($twoFactorSecret)
+                <div class="max-w-xl space-y-4">
+                    <p class="text-xs text-gray-500">1. Add this secret to your authenticator app (Google Authenticator, 1Password, Authy…):</p>
+                    <div class="flex items-center gap-4">
+                        <img src="https://api.qrserver.com/v1/create-qr-code/?size=140x140&data={{ urlencode($twoFactorOtpauth) }}"
+                             alt="QR code" width="140" height="140"
+                             class="border border-gray-200 rounded"
+                             onerror="this.style.display='none'">
+                        <div>
+                            <p class="text-xs font-bold text-gray-700 uppercase tracking-wider mb-1">Secret</p>
+                            <p class="font-mono text-sm bg-gray-50 border border-gray-200 rounded px-3 py-2 select-all">{{ $twoFactorSecret }}</p>
+                            <a href="{{ $twoFactorOtpauth }}" class="text-xs text-indigo-600 hover:underline mt-2 inline-block">Open in authenticator app</a>
+                        </div>
+                    </div>
+                    <p class="text-xs text-gray-500">2. Enter the 6-digit code shown by the app to confirm:</p>
+                    <div class="flex items-center gap-3">
+                        <input type="text" wire:model="twoFactorConfirmCode" maxlength="6" inputmode="numeric"
+                               placeholder="000000"
+                               class="w-32 border-gray-300 rounded font-mono text-center text-lg focus:ring-indigo-500 focus:border-indigo-500">
+                        <button wire:click="confirmTwoFactor" wire:loading.attr="disabled"
+                                class="bg-indigo-600 text-white px-5 py-2 rounded text-xs font-bold uppercase tracking-widest hover:bg-indigo-700 disabled:opacity-50 transition">
+                            Confirm &amp; enable
+                        </button>
+                        <button wire:click="$set('twoFactorSecret', null)"
+                                class="text-[10px] font-bold text-gray-400 uppercase border border-gray-300 px-3 py-1.5 hover:bg-gray-50 rounded">
+                            Cancel
+                        </button>
+                    </div>
+                    @error('twoFactorConfirmCode') <p class="text-xs text-red-500">{{ $message }}</p> @enderror
+                </div>
+            @else
+                <div class="flex items-center gap-4">
+                    <span class="inline-flex items-center gap-1.5 bg-gray-100 border border-gray-200 text-gray-500 text-xs font-bold px-3 py-1 rounded">
+                        Disabled
+                    </span>
+                    <button wire:click="startTwoFactor"
+                            class="bg-indigo-600 text-white px-5 py-2 rounded text-xs font-bold uppercase tracking-widest hover:bg-indigo-700 transition">
+                        Enable 2FA
+                    </button>
+                </div>
+            @endif
+        </div>
     </div>
 </div>

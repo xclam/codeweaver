@@ -10,6 +10,7 @@ use WildFoundry\CodeWeaver\Http\Livewire\Studio\Development\ViewBuilder;
 use WildFoundry\CodeWeaver\Http\Livewire\Studio\Development\ViewList;
 use WildFoundry\CodeWeaver\Http\Livewire\Studio\Settings\AccountProfile;
 use WildFoundry\CodeWeaver\Http\Livewire\Studio\Settings\AccessControl;
+use WildFoundry\CodeWeaver\Http\Livewire\Studio\Settings\UserManagement;
 
 // -------------------------------------------------------------------------
 // Authentication (no auth middleware — public)
@@ -24,6 +25,32 @@ Route::middleware('web')->group(function () {
 
     Route::post('/studio/logout', [LoginController::class, 'logout'])
         ->name('codeweaver.logout');
+
+    // Passwordless login by one-time e-mail code
+    Route::get('/studio/login/code', [LoginController::class, 'showCodeLoginForm'])
+        ->name('codeweaver.code.form');
+    Route::post('/studio/login/code', [LoginController::class, 'sendLoginCode'])
+        ->name('codeweaver.code.request');
+    Route::post('/studio/login/code/verify', [LoginController::class, 'verifyLoginCode'])
+        ->name('codeweaver.code.verify');
+
+    // Two-factor challenge (after password or code login)
+    Route::get('/studio/two-factor', [LoginController::class, 'showTwoFactor'])
+        ->name('codeweaver.2fa');
+    Route::post('/studio/two-factor', [LoginController::class, 'verifyTwoFactor'])
+        ->name('codeweaver.2fa.verify');
+    Route::post('/studio/two-factor/cancel', [LoginController::class, 'cancelTwoFactor'])
+        ->name('codeweaver.2fa.cancel');
+
+    // Forgot / reset password
+    Route::get('/studio/password/forgot', [LoginController::class, 'showForgotPassword'])
+        ->name('codeweaver.password.forgot');
+    Route::post('/studio/password/forgot', [LoginController::class, 'sendResetLink'])
+        ->name('codeweaver.password.email');
+    Route::get('/studio/password/reset/{token}', [LoginController::class, 'showResetForm'])
+        ->name('codeweaver.password.reset');
+    Route::post('/studio/password/reset', [LoginController::class, 'resetPassword'])
+        ->name('codeweaver.password.update');
 });
 
 // -------------------------------------------------------------------------
@@ -55,5 +82,6 @@ Route::middleware(['web', 'codeweaver.auth'])
         Route::prefix('settings')->name('settings.')->group(function () {
             Route::get('/account', AccountProfile::class)->name('account');
             Route::get('/access',  AccessControl::class)->name('access');
+            Route::get('/users',   UserManagement::class)->name('users');
         });
     });
