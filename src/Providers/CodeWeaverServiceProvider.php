@@ -23,10 +23,13 @@ use WildFoundry\CodeWeaver\Http\Livewire\Studio\Development\ViewBuilder;
 use WildFoundry\CodeWeaver\Http\Livewire\Studio\Development\ViewList;
 use WildFoundry\CodeWeaver\Http\Livewire\Studio\Settings\AccessControl;
 use WildFoundry\CodeWeaver\Http\Livewire\Studio\Settings\AccountProfile;
+use WildFoundry\CodeWeaver\Http\Livewire\Studio\Settings\UserManagement;
 use WildFoundry\CodeWeaver\Http\Livewire\Studio\Sidebar;
 use WildFoundry\CodeWeaver\Services\AccessManager;
+use WildFoundry\CodeWeaver\Services\AuthCodeManager;
 use WildFoundry\CodeWeaver\Services\SchemaProcessor;
 use WildFoundry\CodeWeaver\Services\StubRenderer;
+use WildFoundry\CodeWeaver\Services\TwoFactorManager;
 
 class CodeWeaverServiceProvider extends ServiceProvider
 {
@@ -43,6 +46,8 @@ class CodeWeaverServiceProvider extends ServiceProvider
         $this->app->singleton(StubRenderer::class);
         $this->app->singleton(SchemaProcessor::class);
         $this->app->singleton(AccessManager::class);
+        $this->app->singleton(TwoFactorManager::class);
+        $this->app->singleton(AuthCodeManager::class);
 
         // Compiler steps (each independently testable)
         $this->app->singleton(ValidateStep::class);
@@ -104,6 +109,7 @@ class CodeWeaverServiceProvider extends ServiceProvider
         Livewire::component('codeweaver.studio.view-list',        ViewList::class);
         Livewire::component('codeweaver.studio.account-profile',  AccountProfile::class);
         Livewire::component('codeweaver.studio.access-control',   AccessControl::class);
+        Livewire::component('codeweaver.studio.user-management',  UserManagement::class);
     }
 
     private function registerConsoleCommands(): void

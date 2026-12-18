@@ -19,7 +19,9 @@ use WildFoundry\CodeWeaver\Services\AccessManager;
 class WeaveInitCommand extends Command
 {
     protected $signature = 'weave:init
-                            {--seed  : Crée un utilisateur développeur admin}
+                            {--seed  : Crée aussi un utilisateur développeur dev}
+                            {--email= : Email du superadmin}
+                            {--password= : Mot de passe du superadmin}
                             {--force : Réinitialise même si déjà configuré}';
 
     protected $description = 'Initialise CodeWeaver : dossiers, config, migrations, routes';
@@ -113,7 +115,11 @@ class WeaveInitCommand extends Command
             $this->ok('Rôles et permissions par défaut en place (migration)');
         }
 
-        // ── 9. Seed optionnel ────────────────────────────────────────────────
+        // ── 9. Superadmin ─────────────────────────────────────────────────────
+        $this->step('Création du superadmin...');
+        $this->seedSuperAdmin();
+
+        // ── 10. Seed optionnel ────────────────────────────────────────────────
         if ($this->option('seed')) {
             $this->step('Création de l\'utilisateur développeur...');
             $this->seedDevUser();
@@ -192,11 +198,12 @@ class WeaveInitCommand extends Command
             return;
         }
 
-        $user = $userModel::create([
+        $user = (new $userModel())->forceFill([
             'name'     => 'CodeWeaver Dev',
             'email'    => $email,
             'password' => Hash::make('password'),
         ]);
+        $user->save();
 
         // Assign the admin role so the dev user passes every Gate check.
         if (Schema::hasTable('builder_roles')) {
@@ -205,6 +212,98 @@ class WeaveInitCommand extends Command
         }
 
         $this->ok("Utilisateur créé : {$email} / password");
+    }
+
+    /**
+     * Crée le superadmin (rôle admin) au premier lancement.
+     * Idempotent : saute l'étape si un utilisateur possède déjà le rôle admin.
+     */
+    private function seedSuperAdmin(): void
+    {
+        $userModel = config('auth.providers.users.model', \App\Models\User::class);
+
+        if (! class_exists($userModel)) {
+            $this->warn('  Modèle User introuvable, superadmin non créé.');
+            return;
+        }
+
+        if (Schema::hasTable('builder_roles')) {
+            $adminRole = \WildFoundry\CodeWeaver\Models\BuilderRole::where('slug', AccessManager::ADMIN_ROLE)->first();
+
+            if ($adminRole && DB::table('builder_user_role')->where('role_id', $adminRole->id)->exists()) {
+                $this->line('  <fg=gray>Un superadmin existe déjà</>');
+                return;
+            }
+        }
+
+        $email = $this->option('email')
+            ?: ($this->input->isInteractive()
+                ? $this->ask('Email du superadmin', 'admin@codeweaver.local')
+                : 'admin@codeweaver.local');
+
+        $email = strtolower($email);
+
+        $password = $this->option('password')
+            ?: ($this->input->isInteractive() ? (string) $this->secret('Mot de passe du superadmin (vide = générer automatiquement)') : '');
+
+        if ($password === '') {
+            $password = $this->generatePassword();
+        }
+
+        $user = $userModel::where('email', $email)->first();
+
+        if ($user) {
+            $user->forceFill(['password' => Hash::make($password)])->save();
+            $this->line("  <fg=gray>Utilisateur {$email} existant — mot de passe réinitialisé</>");
+        } else {
+            $attributes = [
+                'name'     => 'Super Admin',
+                'email'    => $email,
+                'password' => Hash::make($password),
+            ];
+
+            if (Schema::hasTable('users') && Schema::hasColumn('users', 'first_name')) {
+                $attributes['first_name'] = 'Super';
+                $attributes['last_name']  = 'Admin';
+            }
+
+            $user = (new $userModel())->forceFill($attributes);
+            $user->save();
+        }
+
+        if (Schema::hasTable('builder_roles')) {
+            app(AccessManager::class)->assignRole($user, AccessManager::ADMIN_ROLE);
+            $this->ok('Rôle admin attribué');
+        }
+
+        $this->ok("Superadmin créé : {$email}");
+        $this->line("  <fg=yellow>Mot de passe :</> <options=bold>{$password}</>");
+    }
+
+    /**
+     * Mot de passe lisible mais robuste : blocs lettres + chiffres.
+     */
+    private function generatePassword(int $groups = 3): string
+    {
+        $letters = 'abcdefghjkmnpqrstuvwxyzABCDEFGHJKMNPQRSTUVWXYZ';
+        $digits  = '23456789';
+        $blocks  = [];
+
+        for ($g = 0; $g < $groups; $g++) {
+            $block = '';
+
+            for ($i = 0; $i < 4; $i++) {
+                $block .= $letters[random_int(0, strlen($letters) - 1)];
+            }
+
+            for ($i = 0; $i < 2; $i++) {
+                $block .= $digits[random_int(0, strlen($digits) - 1)];
+            }
+
+            $blocks[] = $block;
+        }
+
+        return implode('-', $blocks);
     }
 
     private function defaultCodeweaverRoutesContent(): string
