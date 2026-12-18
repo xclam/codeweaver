@@ -73,9 +73,10 @@ class CodeWeaverServiceProvider extends ServiceProvider
         // Migrations (internal tables)
         $this->loadMigrationsFrom(__DIR__ . '/../../database/migrations');
 
-        // Route middleware alias: ->middleware('codeweaver.can:studio.views.manage')
+        // Route middleware aliases
         $router = $this->app['router'];
         $router->aliasMiddleware('codeweaver.can', \WildFoundry\CodeWeaver\Http\Middleware\EnsureStudioPermission::class);
+        $router->aliasMiddleware('codeweaver.auth', \WildFoundry\CodeWeaver\Http\Middleware\EnsureStudioAuth::class);
 
         // Gates from builder_roles / builder_permissions
         $this->app->make(AccessManager::class)->registerGates();
