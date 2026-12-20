@@ -50,6 +50,9 @@ class SmokeTest extends TestCase
     {
         parent::setUp();
 
+        // Reset the database between tests (required on persistent MySQL CI).
+        $this->artisan('db:wipe', ['--database' => 'testing']);
+
         // Clean artefacts from previous compilations (testbench skeleton is reused).
         foreach (glob(base_path('database/migrations/*invoices_table.php')) ?: [] as $file) {
             @unlink($file);

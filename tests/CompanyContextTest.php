@@ -44,6 +44,9 @@ class CompanyContextTest extends TestCase
     {
         parent::setUp();
 
+        // Reset the database between tests (required on persistent MySQL CI).
+        $this->artisan('db:wipe', ['--database' => 'testing']);
+
         $this->loadLaravelMigrations(['--database' => 'testing']);
 
         Artisan::call('migrate', ['--database' => 'testing']);
