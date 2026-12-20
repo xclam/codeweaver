@@ -94,7 +94,7 @@ class SmokeTest extends TestCase
     {
         $this->artisan('migrate', ['--database' => 'testing'])->run();
 
-        foreach (['builder_entities', 'builder_menus', 'builder_roles', 'builder_permissions', 'builder_permission_role', 'builder_user_role', 'builder_views'] as $table) {
+        foreach (['builder_entities', 'builder_menus', 'builder_roles', 'builder_permissions', 'builder_permission_role', 'builder_user_role', 'builder_views', 'builder_migration_logs'] as $table) {
             $this->assertTrue(\Illuminate\Support\Facades\Schema::hasTable($table), "Table {$table} missing");
         }
 

@@ -60,7 +60,7 @@ class ConflictCheckStep extends AbstractStep
         // Store warnings in context so the CLI command can surface them
         $context['warnings'] = array_merge($context['warnings'] ?? [], $warnings);
 
-        return ['conflict_check' => 'passed', 'is_redeploy' => $context['is_redeploy'] ? 'true' : 'false'];
+        return ['conflict_check' => 'passed', 'is_redeploy' => (bool) $context['is_redeploy']];
     }
 
     private function isGeneratedByCodeWeaver(string $path): bool

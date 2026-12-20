@@ -13,6 +13,7 @@ use WildFoundry\CodeWeaver\Compiler\Steps\MigrationGeneratorStep;
 use WildFoundry\CodeWeaver\Compiler\Steps\ModelGeneratorStep;
 use WildFoundry\CodeWeaver\Compiler\Steps\RouteRegistrationStep;
 use WildFoundry\CodeWeaver\Compiler\Steps\ValidateStep;
+use WildFoundry\CodeWeaver\Console\Commands\WeaveDiffCommand;
 use WildFoundry\CodeWeaver\Console\Commands\WeaveInitCommand;
 use WildFoundry\CodeWeaver\Console\Commands\WeaveListCommand;
 use WildFoundry\CodeWeaver\Console\Commands\WeaveMakeCommand;
@@ -28,6 +29,7 @@ use WildFoundry\CodeWeaver\Http\Livewire\Studio\Sidebar;
 use WildFoundry\CodeWeaver\Services\AccessManager;
 use WildFoundry\CodeWeaver\Services\AuthCodeManager;
 use WildFoundry\CodeWeaver\Services\CompanyContext;
+use WildFoundry\CodeWeaver\Services\SchemaDiffService;
 use WildFoundry\CodeWeaver\Services\SchemaProcessor;
 use WildFoundry\CodeWeaver\Services\StubRenderer;
 use WildFoundry\CodeWeaver\Services\TwoFactorManager;
@@ -50,6 +52,7 @@ class CodeWeaverServiceProvider extends ServiceProvider
         $this->app->singleton(TwoFactorManager::class);
         $this->app->singleton(AuthCodeManager::class);
         $this->app->singleton(CompanyContext::class);
+        $this->app->singleton(SchemaDiffService::class);
 
         // Compiler steps (each independently testable)
         $this->app->singleton(ValidateStep::class);
@@ -122,6 +125,7 @@ class CodeWeaverServiceProvider extends ServiceProvider
             WeaveMakeCommand::class,
             WeaveListCommand::class,
             WeaveRollbackCommand::class,
+            WeaveDiffCommand::class,
         ]);
     }
 
