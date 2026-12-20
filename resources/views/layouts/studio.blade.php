@@ -5,8 +5,8 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>{{ config('app.name') }} — CodeWeaver Studio</title>
 
-    {{-- The host app's compiled assets provide Tailwind + Alpine via Livewire --}}
-    @vite(['resources/css/app.css', 'resources/js/app.js'])
+    {{-- Self-contained Tailwind build served by the package — the host needs no Vite assets --}}
+    <link rel="stylesheet" href="{{ route('codeweaver.assets.css') }}">
 
     {{-- SortableJS — drag & drop for the screen builder --}}
     <script src="https://cdn.jsdelivr.net/npm/sortablejs@1.15.2/Sortable.min.js"></script>

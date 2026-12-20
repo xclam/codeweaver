@@ -174,6 +174,19 @@ class SmokeTest extends TestCase
     }
 
     /** @test */
+    public function test_studio_stylesheet_is_served_by_the_package(): void
+    {
+        $this->artisan('migrate', ['--database' => 'testing'])->run();
+
+        // The Studio ships its compiled Tailwind build — a bare host
+        // without any Vite manifest must still render it fully styled.
+        $response = $this->get(route('codeweaver.assets.css'));
+        $response->assertStatus(200);
+        $response->assertHeader('Content-Type', 'text/css; charset=utf-8');
+        $this->assertStringContainsString('bg-gray-900', $response->getContent());
+    }
+
+    /** @test */
     public function test_access_manager_gates_work(): void
     {
         $this->artisan('migrate', ['--database' => 'testing'])->run();

@@ -1,0 +1,9 @@
+/* CodeWeaver Studio — Tailwind build input.
+ * The compiled output is committed at resources/dist/studio.css so the
+ * Studio renders on a bare host without any Vite build of its own.
+ *
+ * Rebuild:  npm install && npm run build
+ */
+@import "tailwindcss";
+
+@source "../views";
