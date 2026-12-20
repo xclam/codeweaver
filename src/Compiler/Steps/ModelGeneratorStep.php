@@ -7,6 +7,11 @@ use WildFoundry\CodeWeaver\Compiler\AbstractStep;
 use WildFoundry\CodeWeaver\Data\EntityDefinition;
 use WildFoundry\CodeWeaver\Services\StubRenderer;
 
+/**
+ * Generates the model pair (CCT §0.1, §13.2):
+ *  - app/CodeWeaver/Generated/Models/Base{Entity}.php — regenerated on every compile
+ *  - app/Models/{Entity}.php — created once, never overwritten (custom logic)
+ */
 class ModelGeneratorStep extends AbstractStep
 {
     public function __construct(private readonly StubRenderer $renderer) {}
@@ -27,21 +32,40 @@ class ModelGeneratorStep extends AbstractStep
             ->map(fn($f) => "            '{$f->name}' => '{$f->eloquentCast}'")
             ->implode(",\n");
 
-        $content = $this->renderer->render('php/model', [
+        $baseContent = $this->renderer->render('php/model-base', [
             'namespace' => $definition->namespace . '\\Models',
-            'class'     => $definition->name,
+            'class'     => 'Base' . $definition->name,
             'table'     => $definition->tableName,
             'fillable'  => $fillable ?: "        // No fillable fields defined",
             'casts'     => $casts    ?: "            // No casts defined",
         ]);
 
-        $dir  = "{$definition->namespacePath}/Models";
-        $path = "{$dir}/{$definition->name}.php";
+        $basePath = $definition->baseModelPath();
+        File::ensureDirectoryExists(dirname($basePath));
+        File::put($basePath, $baseContent);
+        $this->trackFile($context, $basePath);
 
-        File::ensureDirectoryExists($dir);
-        File::put($path, $content);
-        $this->trackFile($context, $path);
+        $childPath = $definition->childModelPath();
+        $childCreated = false;
+        if (! File::exists($childPath)) {
+            $childContent = $this->renderer->render('php/model-child', [
+                'namespace'     => 'App\\Models',
+                'class'         => $definition->name,
+                'baseClass'     => $definition->baseModelClass(),
+                'baseClassName' => 'Base' . $definition->name,
+            ]);
 
-        return ['model_path' => $path];
+            File::ensureDirectoryExists(dirname($childPath));
+            File::put($childPath, $childContent);
+            $this->trackFile($context, $childPath);
+            $childCreated = true;
+        }
+
+        return [
+            'model_class'     => $definition->childModelClass(),
+            'model_base_path' => $basePath,
+            'model_child_path' => $childPath,
+            'model_child_created' => $childCreated,
+        ];
     }
 }

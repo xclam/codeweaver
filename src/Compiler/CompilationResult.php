@@ -15,7 +15,14 @@ readonly class CompilationResult
         public EntityDefinition $entity,
         public array            $context,
         public ?string          $migrateOutput = null,
+        public bool             $noOp = false,
     ) {}
+
+    /** Vrai si la compilation a été court-circuitée par la porte d'idempotence (CCT §7.2). */
+    public function wasNoOp(): bool
+    {
+        return $this->noOp;
+    }
 
     /** Chemin de la migration générée (si présente dans le contexte). */
     public function migrationPath(): ?string
@@ -51,7 +58,7 @@ readonly class CompilationResult
     public function summary(): array
     {
         $lines = [
-            "✅  Entité [{$this->entity->className}] compilée avec succès.",
+            "✅  Entité [{$this->entity->name}] compilée avec succès.",
         ];
 
         if ($path = $this->migrationPath()) {

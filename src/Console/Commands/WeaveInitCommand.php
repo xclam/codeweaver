@@ -69,8 +69,10 @@ class WeaveInitCommand extends Command
         $dirs = [
             storage_path('codeweaver/schemas'),
             storage_path('codeweaver/schemas/versions'),
-            app_path('BuilderGenerated/Models'),
-            app_path('BuilderGenerated/Http/Livewire'),
+            app_path('CodeWeaver/Generated/Models'),
+            app_path('CodeWeaver/Generated/Http/Livewire'),
+            app_path('Models'),
+            app_path('Livewire'),
             resource_path('views/builder-generated'),
         ];
 

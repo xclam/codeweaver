@@ -90,6 +90,15 @@ class ScreenController extends Controller
             return null;
         }
 
-        return 'App\\BuilderGenerated\\Models\\' . Str::studly($entityName);
+        $studly = Str::studly($entityName);
+
+        $child = 'App\\Models\\' . $studly;
+        if (class_exists($child)) {
+            return $child;
+        }
+
+        $base = 'App\\CodeWeaver\\Generated\\Models\\' . $studly;
+
+        return class_exists($base) ? $base : null;
     }
 }

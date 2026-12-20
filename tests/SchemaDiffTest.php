@@ -72,13 +72,20 @@ class SchemaDiffTest extends TestCase
 
     private function cleanGeneratedArtifacts(): void
     {
+        foreach (glob(base_path('app/Models/*.php')) ?: [] as $file) {
+            if (str_contains((string) file_get_contents($file), 'Created by WildFoundry CodeWeaver')) {
+                @unlink($file);
+            }
+        }
+
         foreach (glob(base_path('database/migrations/*invoices_table.php')) ?: [] as $file) {
             @unlink($file);
         }
 
         foreach ([
             base_path('routes/codeweaver.php'),
-            base_path('app/BuilderGenerated'),
+            base_path('app/CodeWeaver/Generated'),
+            base_path('app/Livewire'),
             base_path('resources/views/builder-generated'),
             storage_path('codeweaver'),
         ] as $path) {

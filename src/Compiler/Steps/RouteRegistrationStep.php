@@ -62,7 +62,7 @@ class RouteRegistrationStep extends AbstractStep
         $entity       = $definition->name;
         $plural       = $definition->pluralName();
         $route        = $definition->lowerPluralName();
-        $ns           = $definition->namespace . '\\Http\\Livewire\\' . $plural;
+        $ns           = $definition->childLivewireNamespace();
         $marker       = $this->blockMarker($definition);
         $endMarker    = $this->blockEndMarker($definition);
 

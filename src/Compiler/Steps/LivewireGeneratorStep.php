@@ -34,7 +34,7 @@ class LivewireGeneratorStep extends AbstractStep
             ?? 'id';
 
         $content = $this->renderer->render('livewire/index.class', [
-            'namespace'        => $definition->namespace . '\\Http\\Livewire\\' . $definition->pluralName(),
+            'namespace'        => $definition->baseLivewireNamespace(),
             'entity'           => $definition->name,
             'entityPlural'     => $definition->pluralName(),
             'modelClass'       => $definition->modelClass(),
@@ -53,7 +53,7 @@ class LivewireGeneratorStep extends AbstractStep
         $syncBlock  = $this->renderSyncFromForm($definition);
 
         $content = $this->renderer->render('livewire/create.class', [
-            'namespace'    => $definition->namespace . '\\Http\\Livewire\\' . $definition->pluralName(),
+            'namespace'    => $definition->baseLivewireNamespace(),
             'entity'       => $definition->name,
             'entityPlural' => $definition->pluralName(),
             'modelClass'   => $definition->modelClass(),
@@ -75,7 +75,7 @@ class LivewireGeneratorStep extends AbstractStep
         $syncBlock    = $this->renderSyncFromForm($definition);
 
         $content = $this->renderer->render('livewire/edit.class', [
-            'namespace'    => $definition->namespace . '\\Http\\Livewire\\' . $definition->pluralName(),
+            'namespace'    => $definition->baseLivewireNamespace(),
             'entity'       => $definition->name,
             'entityPlural' => $definition->pluralName(),
             'modelClass'   => $definition->modelClass(),
@@ -140,16 +140,37 @@ class LivewireGeneratorStep extends AbstractStep
     // Filesystem helpers
     // -------------------------------------------------------------------------
 
+    /**
+     * Writes the component pair (CCT §0.1, §13.2):
+     *  - Base{Class} in app/CodeWeaver/Generated/Http/Livewire/{Plural} — regenerated
+     *  - {Class} in app/Livewire/{Plural} — created once, never overwritten
+     */
     private function writeClass(EntityDefinition $definition, array &$context, string $className, string $content): string
     {
-        $dir  = "{$definition->namespacePath}/Http/Livewire/{$definition->pluralName()}";
-        $path = "{$dir}/{$className}.php";
+        $baseClass = $definition->baseLivewireClass($className);
 
-        File::ensureDirectoryExists($dir);
-        File::put($path, $content);
-        $this->trackFile($context, $path);
+        $basePath = $definition->baseLivewirePath($className);
+        File::ensureDirectoryExists(dirname($basePath));
+        File::put($basePath, $content);
+        $this->trackFile($context, $basePath);
+        $context['livewire_base_paths'][] = $basePath;
 
-        return $path;
+        $childPath = $definition->childLivewirePath($className);
+        if (! File::exists($childPath)) {
+            $childContent = $this->renderer->render('livewire/child.class', [
+                'namespace'     => $definition->childLivewireNamespace(),
+                'class'         => $className,
+                'baseClass'     => $definition->baseLivewireNamespace() . '\\' . $baseClass,
+                'baseClassName' => $baseClass,
+            ]);
+
+            File::ensureDirectoryExists(dirname($childPath));
+            File::put($childPath, $childContent);
+            $this->trackFile($context, $childPath);
+        }
+        $context['livewire_child_paths'][] = $childPath;
+
+        return $childPath;
     }
 
     private function viewName(EntityDefinition $definition, string $action): string
