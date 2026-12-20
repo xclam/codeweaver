@@ -26,6 +26,19 @@ class SmokeTest extends TestCase
     protected function getEnvironmentSetUp($app): void
     {
         $app['config']->set('app.key', 'base64:2fl+Ktvkfl+Fuz4Qp/A75G2RTiWVA/ZoKZvp6fiiM10=');
+
+        // CI can switch the "testing" connection to MySQL 8 (DECISIONS.md #7).
+        $app['config']->set('database.connections.testing', [
+            'driver'    => env('DB_TEST_DRIVER', 'sqlite'),
+            'database'  => env('DB_TEST_DATABASE', ':memory:'),
+            'host'      => env('DB_HOST', '127.0.0.1'),
+            'port'      => env('DB_PORT', '3306'),
+            'username'  => env('DB_USERNAME', 'root'),
+            'password'  => env('DB_PASSWORD', ''),
+            'charset'   => 'utf8mb4',
+            'collation' => 'utf8mb4_unicode_ci',
+            'prefix'    => '',
+        ]);
     }
 
     private function appBase(string $suffix): string

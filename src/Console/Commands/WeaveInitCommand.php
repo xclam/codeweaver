@@ -115,7 +115,7 @@ class WeaveInitCommand extends Command
             $this->ok('Rôles et permissions par défaut en place (migration)');
         }
 
-        // ── 9. Superadmin ─────────────────────────────────────────────────────
+        // ── 9. Superadmin (CDC V1.7 §3.1) ─────────────────────────────────────
         $this->step('Création du superadmin...');
         $this->seedSuperAdmin();
 
@@ -124,6 +124,10 @@ class WeaveInitCommand extends Command
             $this->step('Création de l\'utilisateur développeur...');
             $this->seedDevUser();
         }
+
+        // ── 11. Société par défaut + rattachement des admins (§2.1/§3.1) ─────
+        $this->step('Création de la société par défaut...');
+        $this->ensureDefaultCompany();
 
         // ── Résumé ────────────────────────────────────────────────────────────
         $this->info('');
@@ -138,6 +142,60 @@ class WeaveInitCommand extends Command
     }
 
     // ── Helpers ───────────────────────────────────────────────────────────────
+
+    /**
+     * Crée la société par défaut (idempotent) et y rattache les comptes admin.
+     */
+    private function ensureDefaultCompany(): void
+    {
+        if (! Schema::hasTable('companies')) {
+            $this->line('  <fg=yellow>Table companies absente — sera créée lors du migrate</>');
+
+            return;
+        }
+
+        $company = \WildFoundry\CodeWeaver\Models\Company::where('is_default', true)->first();
+
+        if ($company) {
+            $this->line("  <fg=gray>Société par défaut existante : {$company->name} ({$company->code})</>");
+        } else {
+            $company = new \WildFoundry\CodeWeaver\Models\Company([
+                'name'       => 'Default Company',
+                'code'       => 'DEFAULT',
+                'is_default' => true,
+            ]);
+            $company->save();
+
+            $this->ok("Société par défaut créée : {$company->name} ({$company->code})");
+        }
+
+        // Rattache tous les utilisateurs disposant du rôle admin (superadmin, dev).
+        if (Schema::hasTable('company_user')) {
+            $adminUserIds = [];
+
+            if (Schema::hasTable('builder_roles')) {
+                $adminRole = \WildFoundry\CodeWeaver\Models\BuilderRole::where('slug', AccessManager::ADMIN_ROLE)->first();
+
+                if ($adminRole) {
+                    $adminUserIds = DB::table('builder_user_role')
+                        ->where('role_id', $adminRole->id)
+                        ->pluck('user_id')
+                        ->all();
+                }
+            }
+
+            foreach ($adminUserIds as $userId) {
+                DB::table('company_user')->updateOrInsert(
+                    ['company_id' => $company->id, 'user_id' => $userId],
+                    ['is_default' => true, 'created_at' => now(), 'updated_at' => now()]
+                );
+            }
+
+            if ($adminUserIds !== []) {
+                $this->ok('Comptes admin rattachés à la société par défaut');
+            }
+        }
+    }
 
     private function step(string $message): void
     {

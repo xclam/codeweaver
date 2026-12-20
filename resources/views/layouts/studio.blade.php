@@ -27,14 +27,17 @@
         <div class="flex-1 overflow-y-auto">
             <livewire:codeweaver.studio.sidebar />
         </div>
-        <div class="px-5 py-3 border-t border-gray-800 flex items-center justify-between">
-            <span class="text-xs text-gray-500 truncate">{{ auth()->user()?->email }}</span>
-            <form method="POST" action="{{ route('codeweaver.logout') }}">
-                @csrf
-                <button type="submit" class="text-xs text-gray-500 hover:text-white transition">
-                    Logout
-                </button>
-            </form>
+        <div class="px-5 py-3 border-t border-gray-800 space-y-2">
+            @include('codeweaver::partials.company-switcher')
+            <div class="flex items-center justify-between">
+                <span class="text-xs text-gray-500 truncate">{{ auth()->user()?->email }}</span>
+                <form method="POST" action="{{ route('codeweaver.logout') }}">
+                    @csrf
+                    <button type="submit" class="text-xs text-gray-500 hover:text-white transition">
+                        Logout
+                    </button>
+                </form>
+            </div>
         </div>
     </aside>
 
