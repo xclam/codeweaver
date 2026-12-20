@@ -274,9 +274,6 @@ class SchemaDiffTest extends TestCase
         $this->assertStringContainsString("->text('invoice_number')", $alterMigration);
         $this->assertStringContainsString('->change()', $alterMigration);
 
-        fwrite(STDERR, "[DBG safe] sqlite_master invoices=" . preg_replace('/\s+/', ' ', DB::select("select sql from sqlite_master where name='invoices'")[0]->sql) . "\n");
-        fwrite(STDERR, "[DBG safe] pdo_id=" . spl_object_id(DB::connection()->getPdo()) . "\n");
-        fwrite(STDERR, "[DBG safe] logs=" . json_encode(BuilderMigrationLog::all()->map(fn($l) => [$l->migration_file, $l->status, $l->error])->all()) . "\n");
         // Data preserved through the type change.
         $this->assertSame('INV-0001', DB::table('invoices')->value('invoice_number'));
     }
