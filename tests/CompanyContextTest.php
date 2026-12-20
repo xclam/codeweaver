@@ -18,6 +18,8 @@ class CompanyContextTest extends TestCase
     {
         return [
             \Livewire\LivewireServiceProvider::class,
+            \BladeUI\Icons\BladeIconsServiceProvider::class,
+            \BladeUI\Heroicons\BladeHeroiconsServiceProvider::class,
             CodeWeaverServiceProvider::class,
         ];
     }

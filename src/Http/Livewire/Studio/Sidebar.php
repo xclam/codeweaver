@@ -67,7 +67,7 @@ class Sidebar extends Component
 
     public function render()
     {
-        return view('livewire.studio.sidebar', [
+        return view('codeweaver::livewire.studio.sidebar', [
             'applicationMenuItems' => $this->applicationMenuItems,
         ]);
     }

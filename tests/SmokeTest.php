@@ -19,6 +19,8 @@ class SmokeTest extends TestCase
     {
         return [
             \Livewire\LivewireServiceProvider::class,
+            \BladeUI\Icons\BladeIconsServiceProvider::class,
+            \BladeUI\Heroicons\BladeHeroiconsServiceProvider::class,
             CodeWeaverServiceProvider::class,
         ];
     }
@@ -53,7 +55,25 @@ class SmokeTest extends TestCase
         // Reset the database between tests (required on persistent MySQL CI).
         $this->artisan('db:wipe', ['--database' => 'testing']);
 
-        // Clean artefacts from previous compilations (testbench skeleton is reused).
+        $this->loadLaravelMigrations(['--database' => 'testing']);
+
+        \Illuminate\Support\Facades\Artisan::call('migrate', ['--database' => 'testing']);
+
+        $this->cleanGeneratedArtifacts();
+    }
+
+    protected function tearDown(): void
+    {
+        // Compiled artefacts live in the shared testbench skeleton: leaving
+        // them behind breaks the next run (e.g. an alter migration picked up
+        // by AuthTest before its tables exist).
+        $this->cleanGeneratedArtifacts();
+
+        parent::tearDown();
+    }
+
+    private function cleanGeneratedArtifacts(): void
+    {
         foreach (glob(base_path('database/migrations/*invoices_table.php')) ?: [] as $file) {
             @unlink($file);
         }
@@ -184,6 +204,39 @@ class SmokeTest extends TestCase
         $response->assertStatus(200);
         $response->assertHeader('Content-Type', 'text/css; charset=utf-8');
         $this->assertStringContainsString('bg-gray-900', $response->getContent());
+    }
+
+    /** @test */
+    public function test_studio_dashboard_renders_through_the_studio_layout(): void
+    {
+        $this->artisan('migrate', ['--database' => 'testing'])->run();
+
+        $user = \Illuminate\Foundation\Auth\User::forceCreate([
+            'name'     => 'Studio Admin',
+            'email'    => 'admin@studio.test',
+            'password' => bcrypt('password'),
+        ]);
+        $company = \WildFoundry\CodeWeaver\Models\Company::create([
+            'name'       => 'Studio Co',
+            'code'       => 'STUDIO',
+            'is_default' => true,
+        ]);
+        \Illuminate\Support\Facades\DB::table('company_user')->insert([
+            'company_id' => $company->id,
+            'user_id'    => $user->id,
+            'is_default' => true,
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        $response = $this->actingAs($user)->get('/studio');
+        $response->assertOk();
+
+        // The dashboard is a fragment: it must be wrapped in the full
+        // Studio layout (doctype + stylesheet) or the page renders unstyled.
+        $response->assertSee('<!DOCTYPE html>', false);
+        $response->assertSee(route('codeweaver.assets.css'), false);
+        $response->assertSee('bg-gray-900', false);
     }
 
     /** @test */
