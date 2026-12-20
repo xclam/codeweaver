@@ -117,6 +117,15 @@ class SchemaProcessor
             $data['id'] = (string) Str::uuid();
         }
 
+        // Fields need a stable UUID too (CCT §5.2): renames are detected by
+        // UUID, so it must be persisted in the JSON contract, never derived
+        // from the name. Legacy schemas get theirs on first re-save.
+        foreach (($data['fields'] ?? []) as $i => $field) {
+            if (empty($field['uuid'])) {
+                $data['fields'][$i]['uuid'] = (string) Str::uuid();
+            }
+        }
+
         $uuid = $data['id'];
         $path = $this->absoluteSchemaPath($uuid);
 
@@ -159,6 +168,15 @@ class SchemaProcessor
             return;
         }
 
+        // Freeze the schema that was actually compiled: the diff engine
+        // (Lot D) compares the next draft against this reference, not
+        // against intermediate draft saves (CCT §7.1 "schéma compilé").
+        $path = $this->absoluteSchemaPath($uuid);
+        if (File::exists($path)) {
+            $this->ensureVersionsDir();
+            $this->writeAtomic("{$this->versionsPath}/{$uuid}.schema.compiled.json", $this->loadSchemaArray($uuid));
+        }
+
         $entity->update([
             'status'      => BuilderEntity::STATUS_COMPILED,
             'compiled_at' => now(),
@@ -166,6 +184,22 @@ class SchemaProcessor
             'locked_at'   => $entity->locked_at
                 ?? ($entity->module_type === BuilderEntity::MODULE_IMMUTABLE ? now() : null),
         ]);
+    }
+
+    /**
+     * The schema as it stood at the last successful compile — the
+     * "compiled schema" reference state (CCT §7.1). Null when the
+     * entity was never compiled (first compilation generates a CREATE).
+     */
+    public function compiledSchemaArray(string $uuid): ?array
+    {
+        $path = "{$this->versionsPath}/{$uuid}.schema.compiled.json";
+
+        if (! File::exists($path)) {
+            return null;
+        }
+
+        return json_decode(File::get($path), true, 512, JSON_THROW_ON_ERROR);
     }
 
     /**
@@ -206,10 +240,15 @@ class SchemaProcessor
             File::delete($path);
         }
 
-        // Delete all snapshots
+        // Delete all snapshots, including the compiled reference
         $snapshots = glob("{$this->versionsPath}/{$entity->uuid}.schema.v*.json") ?: [];
         foreach ($snapshots as $snapshot) {
             File::delete($snapshot);
+        }
+
+        $compiledRef = "{$this->versionsPath}/{$entity->uuid}.schema.compiled.json";
+        if (File::exists($compiledRef)) {
+            File::delete($compiledRef);
         }
 
         $entity->delete();
@@ -278,6 +317,7 @@ class SchemaProcessor
             'fields'        => ['required', 'array', 'min:1'],
             'fields.*.name' => ['required', 'string', 'regex:/^[a-z][a-z0-9_]*$/'],
             'fields.*.type' => ['required', 'string'],
+            'fields.*.uuid' => ['nullable', 'string', 'max:64'],
         ], [
             'entity.name.regex'   => 'Entity name must be PascalCase (e.g. Invoice, ProductLine).',
             'fields.*.name.regex' => 'Field names must be snake_case.',

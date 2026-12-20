@@ -14,6 +14,7 @@ use Illuminate\Support\Str;
  */
 readonly class FieldDefinition
 {
+    public string $uuid;        // Stable identity — survives renames (CCT §5.2)
     public string $name;
     public string $type;
     public bool   $nullable;
@@ -35,6 +36,7 @@ readonly class FieldDefinition
 
     public function __construct(array $data)
     {
+        $this->uuid       = $data['uuid'] ?? (string) Str::uuid();
         $this->name       = $data['name'];
         $this->type       = strtolower($data['type'] ?? 'string');
         $this->nullable   = $data['nullable'] ?? false;
@@ -110,6 +112,25 @@ readonly class FieldDefinition
             'decimal', 'float', 'double'    => 'input-number',
             default                         => 'input-text',
         };
+    }
+
+    public function toArray(): array
+    {
+        return [
+            'uuid'       => $this->uuid,
+            'name'       => $this->name,
+            'type'       => $this->type,
+            'nullable'   => $this->nullable,
+            'default'    => $this->default,
+            'unique'     => $this->unique,
+            'searchable' => $this->searchable,
+            'sortable'   => $this->sortable,
+            'label'      => $this->label,
+            'length'     => $this->length,
+            'precision'  => $this->precision,
+            'scale'      => $this->scale,
+            'values'     => $this->enumValues,
+        ];
     }
 
     /**

@@ -12,9 +12,11 @@ use WildFoundry\CodeWeaver\Compiler\Steps\MenuRegistrationStep;
 use WildFoundry\CodeWeaver\Compiler\Steps\MigrationGeneratorStep;
 use WildFoundry\CodeWeaver\Compiler\Steps\ModelGeneratorStep;
 use WildFoundry\CodeWeaver\Compiler\Steps\RouteRegistrationStep;
+use WildFoundry\CodeWeaver\Compiler\Steps\SchemaDiffStep;
 use WildFoundry\CodeWeaver\Compiler\Steps\ValidateStep;
 use WildFoundry\CodeWeaver\Data\EntityDefinition;
 use WildFoundry\CodeWeaver\Exceptions\CompilationException;
+use WildFoundry\CodeWeaver\Models\BuilderMigrationLog;
 use WildFoundry\CodeWeaver\Services\SchemaProcessor;
 
 /**
@@ -37,6 +39,7 @@ class CompilerPipeline
         $this->steps = [
             app(ValidateStep::class),
             app(ConflictCheckStep::class),
+            app(SchemaDiffStep::class),
             app(MigrationGeneratorStep::class),
             app(ModelGeneratorStep::class),
             app(LivewireGeneratorStep::class),
@@ -64,9 +67,11 @@ class CompilerPipeline
 
                 $executedSteps[] = $step;
             } catch (CompilationException $e) {
+                $this->setMigrationLogStatus($context, BuilderMigrationLog::STATUS_FAILED, $e->getMessage());
                 $this->rollback(array_reverse($executedSteps), $entity, $context);
                 throw $e;
             } catch (Throwable $e) {
+                $this->setMigrationLogStatus($context, BuilderMigrationLog::STATUS_FAILED, $e->getMessage());
                 $this->rollback(array_reverse($executedSteps), $entity, $context);
                 throw new CompilationException(
                     $entity->name,
@@ -78,9 +83,16 @@ class CompilerPipeline
         }
 
         if ($runMigrate) {
-            Artisan::call('migrate', ['--force' => true]);
-            $context['migrate_output'] = trim(Artisan::output());
+            try {
+                Artisan::call('migrate', ['--force' => true]);
+                $context['migrate_output'] = trim(Artisan::output());
+            } catch (Throwable $e) {
+                $this->setMigrationLogStatus($context, BuilderMigrationLog::STATUS_FAILED, $e->getMessage());
+                throw $e;
+            }
         }
+
+        $this->setMigrationLogStatus($context, BuilderMigrationLog::STATUS_MIGRATED);
 
         app(SchemaProcessor::class)->markCompiled($entity->id);
 
@@ -114,6 +126,29 @@ class CompilerPipeline
             } catch (Throwable) {
                 // Same: never mask the original failure.
             }
+        }
+    }
+
+    /**
+     * Keep the migration journal truthful (CCT §12): the row created by
+     * MigrationGeneratorStep reflects what actually happened to the
+     * generated migration file.
+     */
+    private function setMigrationLogStatus(array $context, string $status, ?string $error = null): void
+    {
+        $logId = $context['migration_log_id'] ?? null;
+
+        if (! $logId) {
+            return;
+        }
+
+        try {
+            BuilderMigrationLog::whereKey($logId)->update([
+                'status' => $status,
+                'error'  => $error,
+            ]);
+        } catch (Throwable) {
+            // Journaling must never break the pipeline itself.
         }
     }
 }
