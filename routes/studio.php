@@ -71,9 +71,10 @@ Route::middleware(['web', 'codeweaver.auth', 'codeweaver.company'])
     ->name('codeweaver.studio.')
     ->group(function () {
 
-        // Dashboard
-        Route::get('/', fn () => view('codeweaver::livewire.studio.dashboard'))
-            ->name('dashboard');
+        // Dashboard (wrapped in the Studio layout — the view is a fragment)
+        Route::get('/', fn () => view('codeweaver::layouts.studio', [
+            'slot' => view('codeweaver::livewire.studio.dashboard'),
+        ]))->name('dashboard');
 
         // Development — Entities (immutable data-definition modules)
         Route::prefix('development')->name('development.')->group(function () {
