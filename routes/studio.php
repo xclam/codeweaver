@@ -4,6 +4,7 @@
 
 use Illuminate\Support\Facades\Route;
 use WildFoundry\CodeWeaver\Http\Controllers\Auth\LoginController;
+use WildFoundry\CodeWeaver\Http\Controllers\StudioAssetController;
 use WildFoundry\CodeWeaver\Http\Livewire\Studio\Development\EntityEditor;
 use WildFoundry\CodeWeaver\Http\Livewire\Studio\Development\EntityList;
 use WildFoundry\CodeWeaver\Http\Livewire\Studio\Development\ViewBuilder;
@@ -17,6 +18,10 @@ use WildFoundry\CodeWeaver\Http\Livewire\Studio\Settings\UserManagement;
 // -------------------------------------------------------------------------
 
 Route::middleware('web')->group(function () {
+    // Self-hosted Studio stylesheet (no host Vite build required)
+    Route::get('/studio/assets/studio.css', [StudioAssetController::class, 'css'])
+        ->name('codeweaver.assets.css');
+
     Route::get('/studio/login', [LoginController::class, 'showLoginForm'])
         ->name('codeweaver.login');
 
