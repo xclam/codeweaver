@@ -1,0 +1,18 @@
+<?php
+
+// Created by WildFoundry CodeWeaver — customizable, never overwritten.
+
+namespace [[ namespace ]];
+
+use [[ baseClass ]];
+
+/**
+ * Entity: [[ class ]]
+ *
+ * Add your custom logic here. This file is created once and is never
+ * overwritten by CodeWeaver; the generated parent ([[ baseClassName ]])
+ * is regenerated on each compile.
+ */
+class [[ class ]] extends [[ baseClassName ]]
+{
+}

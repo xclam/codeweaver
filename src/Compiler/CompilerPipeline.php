@@ -7,6 +7,7 @@ use Illuminate\Support\Facades\File;
 use Throwable;
 use WildFoundry\CodeWeaver\Compiler\Steps\BladeGeneratorStep;
 use WildFoundry\CodeWeaver\Compiler\Steps\ConflictCheckStep;
+use WildFoundry\CodeWeaver\Compiler\Steps\IdempotenceGateStep;
 use WildFoundry\CodeWeaver\Compiler\Steps\LivewireGeneratorStep;
 use WildFoundry\CodeWeaver\Compiler\Steps\MenuRegistrationStep;
 use WildFoundry\CodeWeaver\Compiler\Steps\MigrationGeneratorStep;
@@ -16,6 +17,7 @@ use WildFoundry\CodeWeaver\Compiler\Steps\SchemaDiffStep;
 use WildFoundry\CodeWeaver\Compiler\Steps\ValidateStep;
 use WildFoundry\CodeWeaver\Data\EntityDefinition;
 use WildFoundry\CodeWeaver\Exceptions\CompilationException;
+use WildFoundry\CodeWeaver\Models\BuilderCompilation;
 use WildFoundry\CodeWeaver\Models\BuilderMigrationLog;
 use WildFoundry\CodeWeaver\Services\SchemaProcessor;
 
@@ -38,6 +40,7 @@ class CompilerPipeline
     {
         $this->steps = [
             app(ValidateStep::class),
+            app(IdempotenceGateStep::class),
             app(ConflictCheckStep::class),
             app(SchemaDiffStep::class),
             app(MigrationGeneratorStep::class),
@@ -52,9 +55,9 @@ class CompilerPipeline
     /**
      * @throws CompilationException
      */
-    public function run(EntityDefinition $entity, bool $runMigrate = false): CompilationResult
+    public function run(EntityDefinition $entity, bool $runMigrate = false, bool $force = false): CompilationResult
     {
-        $context       = [];
+        $context       = $force ? ['force_compile' => true] : [];
         $executedSteps = [];
 
         foreach ($this->steps as $step) {
@@ -66,6 +69,16 @@ class CompilerPipeline
                 }
 
                 $executedSteps[] = $step;
+
+                if (! empty($context['idempotent_no_op'])) {
+                    app(SchemaProcessor::class)->markCompiled($entity->id);
+
+                    return new CompilationResult(
+                        entity:  $entity,
+                        context: $context,
+                        noOp:    true,
+                    );
+                }
             } catch (CompilationException $e) {
                 $this->setMigrationLogStatus($context, BuilderMigrationLog::STATUS_FAILED, $e->getMessage());
                 $this->rollback(array_reverse($executedSteps), $entity, $context);
@@ -95,6 +108,7 @@ class CompilerPipeline
         $this->setMigrationLogStatus($context, BuilderMigrationLog::STATUS_MIGRATED);
 
         app(SchemaProcessor::class)->markCompiled($entity->id);
+        $this->recordCompilation($entity, $context);
 
         $migrateOutput = $context['migrate_output'] ?? null;
 
@@ -103,6 +117,53 @@ class CompilerPipeline
             context:       $context,
             migrateOutput: is_string($migrateOutput) ? $migrateOutput : null,
         );
+    }
+
+    /**
+     * Persists the idempotence hashes of this successful compilation
+     * (CCT §7.2). The manifest covers every generated file, rewritten or not.
+     */
+    private function recordCompilation(EntityDefinition $entity, array $context): void
+    {
+        $hasher   = app(CompilationHasher::class);
+        $manifest = [];
+
+        foreach ($this->manifestPaths($context) as $path) {
+            if (is_string($path) && ($hash = $hasher->fileHash($path)) !== null) {
+                $manifest[$hasher->relative($path)] = $hash;
+            }
+        }
+
+        BuilderCompilation::create([
+            'entity_uuid'         => $entity->id,
+            'schema_hash'         => $hasher->schemaHash($entity),
+            'layout_hash'         => $hasher->layoutHash($entity),
+            'compiler_hash'       => $hasher->compilerHash(),
+            'generated_code_hash' => $hasher->manifestHash($manifest),
+            'files'               => $manifest,
+            'compiled_at'         => now(),
+        ]);
+    }
+
+    /**
+     * Absolute paths of every file belonging to the generated set of the
+     * entity — Base* classes, child classes, views, routes, migration.
+     *
+     * @return string[]
+     */
+    private function manifestPaths(array $context): array
+    {
+        return array_values(array_filter([
+            $context['model_base_path'] ?? null,
+            $context['model_child_path'] ?? null,
+            ...($context['livewire_base_paths'] ?? []),
+            ...($context['livewire_child_paths'] ?? []),
+            $context['blade_index_path'] ?? null,
+            $context['blade_create_path'] ?? null,
+            $context['blade_edit_path'] ?? null,
+            $context['route_file_path'] ?? null,
+            $context['migration_path'] ?? null,
+        ]));
     }
 
     /**

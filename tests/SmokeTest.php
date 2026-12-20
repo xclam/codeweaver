@@ -74,13 +74,20 @@ class SmokeTest extends TestCase
 
     private function cleanGeneratedArtifacts(): void
     {
+        foreach (glob(base_path('app/Models/*.php')) ?: [] as $file) {
+            if (str_contains((string) file_get_contents($file), 'Created by WildFoundry CodeWeaver')) {
+                @unlink($file);
+            }
+        }
+
         foreach (glob(base_path('database/migrations/*invoices_table.php')) ?: [] as $file) {
             @unlink($file);
         }
 
         foreach ([
             base_path('routes/codeweaver.php'),
-            base_path('app/BuilderGenerated'),
+            base_path('app/CodeWeaver/Generated'),
+            base_path('app/Livewire'),
             base_path('resources/views/builder-generated'),
             storage_path('codeweaver'),
         ] as $path) {
@@ -128,8 +135,13 @@ class SmokeTest extends TestCase
         $this->assertFileExists($result->migrationPath());
         $this->assertStringContainsString('compiled', (string) $entity->fresh()->status);
 
-        $this->assertFileExists($this->appBase('app/BuilderGenerated/Models/Invoice.php'));
-        $this->assertFileExists($this->appBase('app/BuilderGenerated/Http/Livewire/Invoices/IndexInvoices.php'));
+        $this->assertFileExists($this->appBase('app/CodeWeaver/Generated/Models/BaseInvoice.php'));
+        $this->assertFileExists($this->appBase('app/Models/Invoice.php'));
+        $this->assertFileExists($this->appBase('app/CodeWeaver/Generated/Http/Livewire/Invoices/BaseIndexInvoices.php'));
+        $this->assertFileExists($this->appBase('app/Livewire/Invoices/IndexInvoices.php'));
+
+        $model = file_get_contents($this->appBase('app/Models/Invoice.php'));
+        $this->assertStringContainsString('extends BaseInvoice', $model);
         $this->assertFileExists($this->appBase('resources/views/builder-generated/invoices/index.blade.php'));
 
         $routes = file_get_contents($this->appBase('routes/codeweaver.php'));
