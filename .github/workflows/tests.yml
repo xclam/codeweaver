@@ -23,7 +23,7 @@ jobs:
           composer install --prefer-dist --no-interaction --no-progress
 
       - name: Run tests
-        run: vendor/bin/phpunit --no-coverage
+        run: vendor/bin/phpunit
 
   mysql:
     name: PHPUnit (MySQL 8)
@@ -62,4 +62,4 @@ jobs:
           DB_PORT: '3306'
           DB_USERNAME: root
           DB_PASSWORD: root
-        run: vendor/bin/phpunit --no-coverage
+        run: vendor/bin/phpunit
