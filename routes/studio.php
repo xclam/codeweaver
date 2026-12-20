@@ -51,13 +51,17 @@ Route::middleware('web')->group(function () {
         ->name('codeweaver.password.reset');
     Route::post('/studio/password/reset', [LoginController::class, 'resetPassword'])
         ->name('codeweaver.password.update');
+
+    // Company context switch (membership verified server-side)
+    Route::post('/studio/company/switch', \WildFoundry\CodeWeaver\Http\Controllers\Auth\CompanySwitchController::class)
+        ->name('codeweaver.company.switch');
 });
 
 // -------------------------------------------------------------------------
 // Studio (requires authentication)
 // -------------------------------------------------------------------------
 
-Route::middleware(['web', 'codeweaver.auth'])
+Route::middleware(['web', 'codeweaver.auth', 'codeweaver.company'])
     ->prefix('studio')
     ->name('codeweaver.studio.')
     ->group(function () {

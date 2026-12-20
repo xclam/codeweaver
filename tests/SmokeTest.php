@@ -26,6 +26,19 @@ class SmokeTest extends TestCase
     protected function getEnvironmentSetUp($app): void
     {
         $app['config']->set('app.key', 'base64:2fl+Ktvkfl+Fuz4Qp/A75G2RTiWVA/ZoKZvp6fiiM10=');
+
+        // CI can switch the "testing" connection to MySQL 8 (DECISIONS.md #7).
+        $app['config']->set('database.connections.testing', [
+            'driver'    => env('DB_TEST_DRIVER', 'sqlite'),
+            'database'  => env('DB_TEST_DATABASE', ':memory:'),
+            'host'      => env('DB_HOST', '127.0.0.1'),
+            'port'      => env('DB_PORT', '3306'),
+            'username'  => env('DB_USERNAME', 'root'),
+            'password'  => env('DB_PASSWORD', ''),
+            'charset'   => 'utf8mb4',
+            'collation' => 'utf8mb4_unicode_ci',
+            'prefix'    => '',
+        ]);
     }
 
     private function appBase(string $suffix): string
@@ -36,6 +49,9 @@ class SmokeTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
+
+        // Reset the database between tests (required on persistent MySQL CI).
+        $this->artisan('db:wipe', ['--database' => 'testing']);
 
         // Clean artefacts from previous compilations (testbench skeleton is reused).
         foreach (glob(base_path('database/migrations/*invoices_table.php')) ?: [] as $file) {

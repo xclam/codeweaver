@@ -27,6 +27,7 @@ use WildFoundry\CodeWeaver\Http\Livewire\Studio\Settings\UserManagement;
 use WildFoundry\CodeWeaver\Http\Livewire\Studio\Sidebar;
 use WildFoundry\CodeWeaver\Services\AccessManager;
 use WildFoundry\CodeWeaver\Services\AuthCodeManager;
+use WildFoundry\CodeWeaver\Services\CompanyContext;
 use WildFoundry\CodeWeaver\Services\SchemaProcessor;
 use WildFoundry\CodeWeaver\Services\StubRenderer;
 use WildFoundry\CodeWeaver\Services\TwoFactorManager;
@@ -48,6 +49,7 @@ class CodeWeaverServiceProvider extends ServiceProvider
         $this->app->singleton(AccessManager::class);
         $this->app->singleton(TwoFactorManager::class);
         $this->app->singleton(AuthCodeManager::class);
+        $this->app->singleton(CompanyContext::class);
 
         // Compiler steps (each independently testable)
         $this->app->singleton(ValidateStep::class);
@@ -82,6 +84,7 @@ class CodeWeaverServiceProvider extends ServiceProvider
         $router = $this->app['router'];
         $router->aliasMiddleware('codeweaver.can', \WildFoundry\CodeWeaver\Http\Middleware\EnsureStudioPermission::class);
         $router->aliasMiddleware('codeweaver.auth', \WildFoundry\CodeWeaver\Http\Middleware\EnsureStudioAuth::class);
+        $router->aliasMiddleware('codeweaver.company', \WildFoundry\CodeWeaver\Http\Middleware\EnsureCompanyContext::class);
 
         // Gates from builder_roles / builder_permissions
         $this->app->make(AccessManager::class)->registerGates();
