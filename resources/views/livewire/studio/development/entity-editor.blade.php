@@ -254,9 +254,10 @@
                         @forelse ($relations as $index => $relation)
                             <div class="flex flex-wrap items-end gap-3 bg-white rounded-lg border border-gray-200 p-4" wire:key="relation-{{ $index }}">
                                 <div>
-                                    <label class="block text-xs font-semibold text-gray-500 uppercase mb-1">Name (camelCase)</label>
+                                    <label class="block text-xs font-semibold text-gray-500 uppercase mb-1">Name (model method)</label>
                                     <input type="text" wire:model="relations.{{ $index }}.name" placeholder="author"
                                            class="rounded-md border-gray-300 text-sm w-40">
+                                    <p class="text-[11px] text-gray-400 mt-1">camelCase — becomes a method on the generated model.</p>
                                     @error("relations.{$index}.name")<p class="text-xs text-red-500 mt-1">{{ $message }}</p>@enderror
                                 </div>
                                 <div>
@@ -270,22 +271,28 @@
                                     @error("relations.{$index}.type")<p class="text-xs text-red-500 mt-1">{{ $message }}</p>@enderror
                                 </div>
                                 <div>
-                                    <label class="block text-xs font-semibold text-gray-500 uppercase mb-1">Target entity</label>
-                                    <input type="text" wire:model="relations.{{ $index }}.target" placeholder="Author"
-                                           class="rounded-md border-gray-300 text-sm w-40">
+                                    <label class="block text-xs font-semibold text-gray-500 uppercase mb-1">Target entity (compiled)</label>
+                                    <select wire:model="relations.{{ $index }}.target"
+                                            class="rounded-md border-gray-300 text-sm w-44">
+                                        <option value="">— Select an entity —</option>
+                                        @foreach ($this->compiledEntities() as $compiledName)
+                                            <option value="{{ $compiledName }}">{{ $compiledName }}</option>
+                                        @endforeach
+                                    </select>
                                     @error("relations.{$index}.target")<p class="text-xs text-red-500 mt-1">{{ $message }}</p>@enderror
                                 </div>
                                 <div>
                                     <label class="block text-xs font-semibold text-gray-500 uppercase mb-1">Foreign key (optional)</label>
                                     <input type="text" wire:model="relations.{{ $index }}.foreign_key" placeholder="author_id"
                                            class="rounded-md border-gray-300 text-sm w-40">
-                                    @error("relations.{{ $index }}.foreign_key")<p class="text-xs text-red-500 mt-1">{{ $message }}</p>@enderror
+                                    <p class="text-[11px] text-gray-400 mt-1">Empty = derived from the target (e.g. author_id).</p>
+                                    @error("relations.{$index}.foreign_key")<p class="text-xs text-red-500 mt-1">{{ $message }}</p>@enderror
                                 </div>
                                 <button wire:click="removeRelation({{ $index }})"
                                         class="text-red-500 hover:text-red-700 text-xs font-bold uppercase mb-2">Remove</button>
                             </div>
                         @empty
-                            <p class="text-xs text-gray-400">No relation defined. Compile the target entity before adding a relation to it.</p>
+                            <p class="text-xs text-gray-400">No relation defined. Compile the target entity first — only compiled entities appear in the target list.</p>
                         @endforelse
                     </div>
 

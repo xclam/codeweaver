@@ -25,6 +25,11 @@ class ModelGeneratorStep extends AbstractStep
     {
         $fillable = $definition->fields
             ->map(fn($f) => "        '{$f->name}'")
+            ->merge($definition->relations
+                ->filter(fn ($r) => $r->type === 'belongsTo')
+                ->map(fn ($r) => "        '{$r->foreignKeyOrGuess()}'"))
+            ->unique()
+            ->values()
             ->implode(",\n");
 
         $casts = $definition->fields

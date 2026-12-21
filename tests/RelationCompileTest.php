@@ -101,6 +101,7 @@ class RelationCompileTest extends TestCase
         $baseModel = file_get_contents(base_path('app/CodeWeaver/Generated/Models/BaseBook.php'));
         $this->assertStringContainsString('public function author()', $baseModel);
         $this->assertStringContainsString("belongsTo(\App\Models\Author::class, 'author_id')", $baseModel);
+        $this->assertStringContainsString("'author_id'", $baseModel, 'The relation FK must be fillable so forms/screens can persist it.');
 
         $author = $this->createAuthor('Victor Hugo');
         $book = $this->createBook(['title' => 'Les Misérables', 'author_id' => $author->id]);
@@ -186,6 +187,8 @@ class RelationCompileTest extends TestCase
         $component->call('validateEntity')->assertHasNoErrors();
         $this->assertNull($component->get('compilationError'));
         $this->assertTrue(Schema::hasColumn('books', 'author_id'));
+        $this->assertContains('Author', $component->instance()->compiledEntities(), 'Compiled entities are offered as relation targets.');
+        $this->assertNotContains('Book', $component->instance()->compiledEntities(), 'The edited entity is not its own relation target.');
 
         $reloaded = Livewire::test(EntityEditor::class, ['uuid' => self::BOOK_UUID])->instance();
         $this->assertCount(1, $reloaded->relations, 'Relations must survive save + reload.');
@@ -313,11 +316,9 @@ class RelationCompileTest extends TestCase
     {
         $this->loadGeneratedModels();
 
-        // Relation foreign keys are not fillable fields; stamp them server-side.
-        $book = new \App\Models\Book();
-        $this->asCompany(fn () => $book->forceFill($attributes)->save());
-
-        return $book;
+        // Relation foreign keys are fillable (ModelGeneratorStep adds them),
+        // so a screen/CRUD submit can persist them without forceFill.
+        return $this->asCompany(fn () => \App\Models\Book::create($attributes));
     }
 
     private function loadGeneratedModels(): void
