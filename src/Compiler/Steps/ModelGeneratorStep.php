@@ -78,7 +78,7 @@ class ModelGeneratorStep extends AbstractStep
 
         return $definition->relations
             ->map(function ($relation) use ($definition) {
-                $targetClass = 'App\\Models\\' . $relation->target;
+                $targetClass = '\\App\\Models\\' . $relation->target;
 
                 $method = match ($relation->type) {
                     'belongsTo' => "        return \$this->belongsTo({$targetClass}::class, '{$relation->foreignKeyOrGuess()}');",
@@ -102,6 +102,6 @@ class ModelGeneratorStep extends AbstractStep
         $foreignKey = \Illuminate\Support\Str::snake(\Illuminate\Support\Str::singular($definition->name)) . '_id';
         $relatedKey = \Illuminate\Support\Str::snake(\Illuminate\Support\Str::singular($relation->target)) . '_id';
 
-        return "        return \$this->belongsToMany(App\\Models\\{$relation->target}::class, '{$pivot}', '{$foreignKey}', '{$relatedKey}');";
+        return "        return \$this->belongsToMany(\\App\\Models\\{$relation->target}::class, '{$pivot}', '{$foreignKey}', '{$relatedKey}');";
     }
 }

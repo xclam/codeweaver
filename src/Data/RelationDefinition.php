@@ -26,7 +26,7 @@ readonly class RelationDefinition
         $this->name       = $data['name'];
         $this->type       = $data['type'];
         $this->target     = $data['target'];
-        $this->foreignKey = $data['foreign_key'] ?? null;
+        $this->foreignKey = ($data['foreign_key'] ?? null) ?: null;
     }
 
     public function toArray(): array
