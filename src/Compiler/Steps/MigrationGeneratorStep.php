@@ -60,10 +60,14 @@ class MigrationGeneratorStep extends AbstractStep
             ? '            $table->timestamps();'
             : '            // No timestamps (hasTimestamps: false)';
 
+        $companyIdLine = '            $table->unsignedBigInteger(\'company_id\')->nullable();'
+            . "\n" . '            $table->index(\'company_id\');';
+
         $content = $this->renderer->render('php/migration-create', [
-            'table'      => $definition->tableName,
-            'fields'     => $fieldsBlock,
-            'timestamps' => $timestampsLine,
+            'table'          => $definition->tableName,
+            'companyIdLine'  => $companyIdLine,
+            'fields'         => $fieldsBlock,
+            'timestamps'     => $timestampsLine,
         ]);
 
         $path = $this->writeMigration($definition, "create_{$definition->tableName}_table", $content, $context);

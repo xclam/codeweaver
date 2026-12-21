@@ -32,29 +32,113 @@ class BladeGeneratorStep extends AbstractStep
     private function generateIndexView(EntityDefinition $definition, array &$context): array
     {
         $headerCells = $definition->fields
-            ->map(fn($f) => "                <th class=\"px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider\">{$f->label}</th>")
+            ->map(fn(FieldDefinition $f) => $this->renderHeaderCell($f))
             ->implode("\n");
 
         // Table data cells use standard Blade {{ $item->field }} — these must pass through the renderer untouched.
         // We pre-build the cell HTML as a raw string (not a stub placeholder) so the renderer never touches it.
         $dataCells = $definition->fields
-            ->map(function (FieldDefinition $f) use ($definition) {
-                $route  = $definition->lowerPluralName();
-                // Use raw Blade syntax here — it will be written as-is into the view file.
-                return "                <td class=\"px-6 py-4 whitespace-nowrap text-sm text-gray-900\">"
-                    . "{{ \$item->{$f->name} }}</td>";
-            })
+            ->map(fn(FieldDefinition $f) => $this->renderDataCell($f))
             ->implode("\n");
 
         $content = $this->renderer->render('blade/index', [
-            'entityLabel'  => Str::headline($definition->pluralName()),
+            'entityLabel'    => Str::headline($definition->pluralName()),
             'entitySingular' => $definition->name,
-            'routePrefix'  => $definition->lowerPluralName(),
-            'headerCells'  => $headerCells,
-            'dataCells'    => $dataCells,
+            'routePrefix'    => $definition->lowerPluralName(),
+            'headerCells'    => $headerCells,
+            'dataCells'      => $dataCells,
+            'filterControls' => $this->renderFilterControls($definition),
         ]);
 
         return ['blade_index_path' => $this->writeView($definition, $context, 'index', $content)];
+    }
+
+    private function renderHeaderCell(FieldDefinition $field): string
+    {
+        $sortParam = addslashes($field->name);
+
+        return <<<BLADE
+                    @if(in_array('{$field->name}', \$visibleColumns))
+                        <th wire:click="sortBy('{$sortParam}')" class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider cursor-pointer select-none">
+                            {$field->label}
+                            @if(\$sortField === '{$field->name}')<span class="ml-1">{{ \$sortAsc ? '↑' : '↓' }}</span>@endif
+                        </th>
+                    @endif
+        BLADE;
+    }
+
+    private function renderDataCell(FieldDefinition $field): string
+    {
+        $value = in_array($field->type, ['boolean', 'bool'], true)
+            ? "{{ \$item->{$field->name} ? '✓' : '—' }}"
+            : "{{ \$item->{$field->name} }}";
+
+        return <<<BLADE
+                        @if(in_array('{$field->name}', \$visibleColumns))
+                            <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-900">{$value}</td>
+                        @endif
+        BLADE;
+    }
+
+    private function renderFilterControls(EntityDefinition $definition): string
+    {
+        return $definition->fields
+            ->map(fn(FieldDefinition $f) => $this->renderFilterControl($f))
+            ->filter()
+            ->implode("\n");
+    }
+
+    private function renderFilterControl(FieldDefinition $field): ?string
+    {
+        $label    = addslashes($field->label);
+        $filterId = "filters.{$field->name}";
+
+        $inputClasses = 'mt-1 block w-full border-gray-300 rounded-md shadow-sm text-sm focus:ring-indigo-500 focus:border-indigo-500';
+
+        $container = function (string $inner) use ($label): string {
+            return <<<HTML
+            <div>
+                <label class="block text-xs font-medium text-gray-500 uppercase tracking-wide">{$label}</label>
+            {$inner}
+            </div>
+        HTML;
+        };
+
+        return match ($field->filterType()) {
+            'enum'    => $container($this->renderFilterSelect($filterId, $field->enumValues ?? [], $inputClasses)),
+            'boolean' => $container($this->renderFilterSelect($filterId, [1 => 'Yes', 0 => 'No'], $inputClasses)),
+
+            'numeric' => $container(<<<HTML
+                <div class="flex items-center gap-2">
+                    <input type="number" wire:model.live.debounce.300ms="{$filterId}.min" placeholder="Min" class="{$inputClasses}">
+                    <input type="number" wire:model.live.debounce.300ms="{$filterId}.max" placeholder="Max" class="{$inputClasses}">
+                </div>
+            HTML),
+
+            'date', 'datetime' => $container(<<<HTML
+                <div class="flex items-center gap-2">
+                    <input type="date" wire:model.live="{$filterId}.min" placeholder="From" class="{$inputClasses}">
+                    <input type="date" wire:model.live="{$filterId}.max" placeholder="To" class="{$inputClasses}">
+                </div>
+            HTML),
+
+            default => null,
+        };
+    }
+
+    private function renderFilterSelect(string $filterId, array $options, string $classes): string
+    {
+        $optionTags = '';
+
+        foreach ($options as $value => $optionLabel) {
+            $optionTags .= "\n                    <option value=\"{$value}\">{$optionLabel}</option>";
+        }
+
+        return <<<HTML
+                <select wire:model.live="{$filterId}" class="{$classes}">
+                    <option value="">All</option>{$optionTags}
+                </select>
+        HTML;
     }
 
     private function generateFormView(EntityDefinition $definition, array &$context, string $action): array
@@ -130,14 +214,25 @@ class BladeGeneratorStep extends AbstractStep
             </div>
             HTML,
 
-            default => <<<HTML
+            default => $this->renderTextInput($field, $wireModel, $errorLine),
+        };
+    }
+
+    private function renderTextInput(FieldDefinition $field, string $wireModel, string $errorLine): string
+    {
+        $inputType = match ($field->type) {
+            'email' => 'email',
+            'url'   => 'url',
+            default => 'text',
+        };
+
+        return <<<HTML
             <div>
                 <label class="block text-sm font-medium text-gray-700">{$field->label}</label>
-                <input type="text" {$wireModel} class="mt-1 block w-full border-gray-300 rounded-md shadow-sm sm:text-sm">
+                <input type="{$inputType}" {$wireModel} class="mt-1 block w-full border-gray-300 rounded-md shadow-sm sm:text-sm">
                 {$errorLine}
             </div>
-            HTML,
-        };
+        HTML;
     }
 
     private function renderSelectInput(FieldDefinition $field, string $wireModel, string $errorLine): string
