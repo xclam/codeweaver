@@ -4,6 +4,7 @@ namespace WildFoundry\CodeWeaver\Http\Livewire\Studio\Settings;
 
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Validation\Rules\Password;
+use Livewire\Attributes\Computed;
 use Livewire\Attributes\Validate;
 use Livewire\Component;
 use Livewire\WithFileUploads;
@@ -147,6 +148,14 @@ class AccountProfile extends Component
     // -------------------------------------------------------------------------
     // Render
     // -------------------------------------------------------------------------
+
+    #[Computed]
+    public function twoFactorEnabled(): bool
+    {
+        $user = auth()->user();
+
+        return $user !== null && app(TwoFactorManager::class)->isEnabled($user);
+    }
 
     public function render()
     {
