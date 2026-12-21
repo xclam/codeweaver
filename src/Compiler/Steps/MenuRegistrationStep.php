@@ -50,9 +50,10 @@ class MenuRegistrationStep extends AbstractStep
             );
         }
 
+        // Match by entity only: the parent linkage is installation-specific
+        // (e.g. a menu imported from a .cwapp package carries no parent).
         $existing = DB::table('builder_menus')
             ->where('entity', $entityName)
-            ->where('parent_id', $parent->id)
             ->first();
 
         $label = ucfirst(str_replace('_', ' ', $entitySlug));
@@ -63,6 +64,7 @@ class MenuRegistrationStep extends AbstractStep
                 ->update([
                     'label'      => $label,
                     'route_name' => $routeIndex,
+                    'parent_id'  => $parent->id,
                     'is_active'  => true,
                     'updated_at' => now(),
                 ]);

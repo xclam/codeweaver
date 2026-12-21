@@ -14,6 +14,8 @@ use WildFoundry\CodeWeaver\Compiler\Steps\ModelGeneratorStep;
 use WildFoundry\CodeWeaver\Compiler\Steps\RouteRegistrationStep;
 use WildFoundry\CodeWeaver\Compiler\Steps\ValidateStep;
 use WildFoundry\CodeWeaver\Console\Commands\WeaveDiffCommand;
+use WildFoundry\CodeWeaver\Console\Commands\WeaveExportCommand;
+use WildFoundry\CodeWeaver\Console\Commands\WeaveImportCommand;
 use WildFoundry\CodeWeaver\Console\Commands\WeaveInitCommand;
 use WildFoundry\CodeWeaver\Console\Commands\WeaveListCommand;
 use WildFoundry\CodeWeaver\Console\Commands\WeaveMakeCommand;
@@ -126,6 +128,8 @@ class CodeWeaverServiceProvider extends ServiceProvider
             WeaveListCommand::class,
             WeaveRollbackCommand::class,
             WeaveDiffCommand::class,
+            WeaveExportCommand::class,
+            WeaveImportCommand::class,
         ]);
     }
 
