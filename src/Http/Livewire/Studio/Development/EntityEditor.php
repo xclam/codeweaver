@@ -6,6 +6,7 @@ use Illuminate\Support\Str;
 use Livewire\Attributes\Computed;
 use Livewire\Attributes\On;
 use Livewire\Component;
+use WildFoundry\CodeWeaver\Concerns\AuthorizesStudioAccess;
 use WildFoundry\CodeWeaver\Compiler\CompilerPipeline;
 use WildFoundry\CodeWeaver\Data\EntityDefinition;
 use WildFoundry\CodeWeaver\Exceptions\CompilationException;
@@ -23,6 +24,8 @@ use WildFoundry\CodeWeaver\Services\SchemaProcessor;
  */
 class EntityEditor extends Component
 {
+    use AuthorizesStudioAccess;
+
     // ── State ─────────────────────────────────────────────────────────────────
 
     public string $entityName  = '';
@@ -171,6 +174,8 @@ class EntityEditor extends Component
 
     public function deleteEntity(): void
     {
+        $this->authorizeStudioPermission('studio.entities.manage');
+
         if (! $this->schemaUuid) {
             return;
         }
@@ -206,6 +211,8 @@ class EntityEditor extends Component
 
     public function saveSchema(): void
     {
+        $this->authorizeStudioPermission('studio.entities.manage');
+
         $this->resetValidation();
         $this->sanitizeInputs();
         $this->validate($this->rules(), $this->messages());
@@ -225,6 +232,8 @@ class EntityEditor extends Component
 
     public function validateEntity(): void
     {
+        $this->authorizeStudioPermission('compile');
+
         $this->resetValidation();
         $this->sanitizeInputs();
         $this->validate($this->rules(), $this->messages());

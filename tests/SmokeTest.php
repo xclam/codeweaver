@@ -106,7 +106,7 @@ class SmokeTest extends TestCase
         }
 
         $this->assertTrue(\Illuminate\Support\Facades\Schema::hasColumn('builder_entities', 'module_type'));
-        $this->assertSame(3, \WildFoundry\CodeWeaver\Models\BuilderRole::count());
+        $this->assertSame(6, \WildFoundry\CodeWeaver\Models\BuilderRole::count());
     }
 
     /** @test */

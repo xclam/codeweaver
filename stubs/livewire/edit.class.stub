@@ -4,6 +4,7 @@
 namespace [[ namespace ]];
 
 use Livewire\Component;
+use WildFoundry\CodeWeaver\Services\AuthorizationService;
 use [[ modelClass ]];
 
 /**
@@ -18,6 +19,8 @@ class [[ baseClassName ]] extends Component
 
     public function mount([[ entity ]] $record): void
     {
+        abort_unless(app(AuthorizationService::class)->can(auth()->user(), 'crud.edit', entity: '[[ entity ]]', record: $record), 403);
+
         $this->record = $record;
 [[ fillBlock ]]
     }
@@ -44,6 +47,8 @@ class [[ baseClassName ]] extends Component
 
     public function delete(): mixed
     {
+        abort_unless(app(AuthorizationService::class)->can(auth()->user(), 'crud.delete', entity: '[[ entity ]]', record: $this->record), 403);
+
         $this->record->delete();
 
         session()->flash('status', '[[ entity ]] deleted.');

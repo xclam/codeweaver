@@ -5,6 +5,7 @@ namespace [[ namespace ]];
 
 use Livewire\Component;
 use Livewire\WithPagination;
+use WildFoundry\CodeWeaver\Services\AuthorizationService;
 use WildFoundry\CodeWeaver\Services\CsvExportService;
 use [[ modelClass ]];
 
@@ -95,7 +96,12 @@ class [[ baseClassName ]] extends Component
 
     public function deleteSelected(): void
     {
-        [[ entity ]]::whereIn('id', $this->selected)->delete();
+        abort_unless(app(AuthorizationService::class)->can(auth()->user(), 'crud.delete', entity: '[[ entity ]]'), 403);
+
+        $scoped = app(AuthorizationService::class)
+            ->applyRecordScope([[ entity ]]::query(), auth()->user(), 'crud.delete');
+
+        $scoped->whereIn('id', $this->selected)->delete();
         $this->selected  = [];
         $this->selectAll = false;
         session()->flash('status', 'Selected items deleted.');
@@ -103,6 +109,8 @@ class [[ baseClassName ]] extends Component
 
     public function exportCsv(): mixed
     {
+        abort_unless(app(AuthorizationService::class)->can(auth()->user(), 'export_csv', entity: '[[ entity ]]'), 403);
+
         $query = $this->baseQuery();
 
         if (! empty($this->selected)) {
@@ -122,7 +130,7 @@ class [[ baseClassName ]] extends Component
             ? $this->sortField
             : 'id';
 
-        return [[ entity ]]::query()
+        $query = [[ entity ]]::query()
             ->when($this->search, function ($query) {
                 $query->where(function ($query) {
                     foreach ($this->searchableFields as $field) {
@@ -134,6 +142,8 @@ class [[ baseClassName ]] extends Component
                 $this->applyFilters($query);
             })
             ->orderBy($sortField, $this->sortAsc ? 'asc' : 'desc');
+
+        return app(AuthorizationService::class)->applyRecordScope($query, auth()->user(), 'crud.view');
     }
 
     private function applyFilters($query): void
@@ -183,6 +193,8 @@ class [[ baseClassName ]] extends Component
 
     public function render()
     {
+        abort_unless(app(AuthorizationService::class)->can(auth()->user(), 'crud.view', entity: '[[ entity ]]'), 403);
+
         return view('[[ viewName ]]', [
             'items'          => $this->baseQuery()->paginate($this->perPage),
             'visibleColumns' => $this->visibleColumns(),
