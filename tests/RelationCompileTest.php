@@ -103,6 +103,9 @@ class RelationCompileTest extends TestCase
         $this->assertStringContainsString("belongsTo(\App\Models\Author::class, 'author_id')", $baseModel);
         $this->assertStringContainsString("'author_id'", $baseModel, 'The relation FK must be fillable so forms/screens can persist it.');
 
+        $routes = (string) @file_get_contents(base_path('routes/codeweaver.php'));
+        $this->assertStringContainsString('codeweaver.company', $routes, 'Generated CRUD routes must establish the company context.');
+
         $author = $this->createAuthor('Victor Hugo');
         $book = $this->createBook(['title' => 'Les Misérables', 'author_id' => $author->id]);
 

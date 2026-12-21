@@ -243,7 +243,7 @@ class ViewBuilder extends Component
 
         $this->saveView();
 
-        if ($this->errors()->any()) {
+        if ($this->getErrorBag()->any()) {
             return;
         }
 

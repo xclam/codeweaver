@@ -68,7 +68,7 @@ class RouteRegistrationStep extends AbstractStep
 
         return <<<PHP
         {$marker}
-        Route::middleware(['web', 'codeweaver.auth'])->group(function () {
+        Route::middleware(['web', 'codeweaver.auth', 'codeweaver.company'])->group(function () {
             Route::get('/{$route}',                 \\{$ns}\\Index{$plural}::class)->name('{$route}.index');
             Route::get('/{$route}/create',          \\{$ns}\\Create{$entity}::class)->name('{$route}.create');
             Route::get('/{$route}/{record}/edit',   \\{$ns}\\Edit{$entity}::class)->name('{$route}.edit');
