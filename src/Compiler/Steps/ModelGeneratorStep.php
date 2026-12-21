@@ -38,6 +38,7 @@ class ModelGeneratorStep extends AbstractStep
             'table'     => $definition->tableName,
             'fillable'  => $fillable ?: "        // No fillable fields defined",
             'casts'     => $casts    ?: "            // No casts defined",
+            'relations' => $this->renderRelationMethods($definition),
         ]);
 
         $basePath = $definition->baseModelPath();
@@ -67,5 +68,40 @@ class ModelGeneratorStep extends AbstractStep
             'model_child_path' => $childPath,
             'model_child_created' => $childCreated,
         ];
+    }
+
+    private function renderRelationMethods(EntityDefinition $definition): string
+    {
+        if ($definition->relations->isEmpty()) {
+            return '    // No relations defined';
+        }
+
+        return $definition->relations
+            ->map(function ($relation) use ($definition) {
+                $targetClass = 'App\\Models\\' . $relation->target;
+
+                $method = match ($relation->type) {
+                    'belongsTo' => "        return \$this->belongsTo({$targetClass}::class, '{$relation->foreignKeyOrGuess()}');",
+                    'hasMany'   => "        return \$this->hasMany({$targetClass}::class, '" . \Illuminate\Support\Str::snake(\Illuminate\Support\Str::singular($definition->name)) . "_id');",
+                    'belongsToMany' => $this->belongsToManyCall($definition, $relation),
+                    default     => "        // Unsupported relation type: {$relation->type}",
+                };
+
+                return "    public function {$relation->name}()\n    {\n{$method}\n    }";
+            })
+            ->implode("\n\n");
+    }
+
+    private function belongsToManyCall(EntityDefinition $definition, $relation): string
+    {
+        $pivot = \WildFoundry\CodeWeaver\Data\RelationDefinition::pivotTableName(
+            $definition->tableName,
+            \Illuminate\Support\Str::snake(\Illuminate\Support\Str::plural($relation->target))
+        );
+
+        $foreignKey = \Illuminate\Support\Str::snake(\Illuminate\Support\Str::singular($definition->name)) . '_id';
+        $relatedKey = \Illuminate\Support\Str::snake(\Illuminate\Support\Str::singular($relation->target)) . '_id';
+
+        return "        return \$this->belongsToMany(App\\Models\\{$relation->target}::class, '{$pivot}', '{$foreignKey}', '{$relatedKey}');";
     }
 }

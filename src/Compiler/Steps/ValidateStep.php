@@ -74,6 +74,29 @@ class ValidateStep extends AbstractStep
             }
         }
 
+        // Relation-level validation (CCT §6.3)
+        $relationNames = [];
+        foreach ($definition->relations as $relation) {
+            if (! in_array($relation->type, \WildFoundry\CodeWeaver\Data\RelationDefinition::TYPES, true)) {
+                $errors[] = "Relation '{$relation->name}': unknown type '{$relation->type}' "
+                    . '(belongsTo, hasMany, belongsToMany).';
+            }
+
+            if (! preg_match('/^[a-z][a-zA-Z0-9]*$/', $relation->name)) {
+                $errors[] = "Relation name '{$relation->name}' must be camelCase.";
+            }
+
+            if (in_array($relation->name, $relationNames, true)) {
+                $errors[] = "Duplicate relation name: '{$relation->name}'.";
+            }
+            $relationNames[] = $relation->name;
+
+            if (! \Illuminate\Support\Facades\Schema::hasTable(\Illuminate\Support\Str::snake(\Illuminate\Support\Str::plural($relation->target)))) {
+                $errors[] = "Relation '{$relation->name}' targets entity '{$relation->target}' which has no "
+                    . 'compiled table yet — compile the target entity first.';
+            }
+        }
+
         if (! empty($errors)) {
             throw new \InvalidArgumentException(implode(' | ', $errors));
         }

@@ -42,4 +42,6 @@ class [[ class ]] extends Model
             }
         });
     }
+
+[[ relations ]]
 }

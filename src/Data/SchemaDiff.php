@@ -22,13 +22,15 @@ readonly class SchemaDiff
         public Collection $renamed,
         public Collection $changed,
         public array $blocked = [],
+        public Collection $relations = new Collection(),
     ) {}
 
     public function hasChanges(): bool
     {
         return $this->added->isNotEmpty()
             || $this->renamed->isNotEmpty()
-            || $this->changed->isNotEmpty();
+            || $this->changed->isNotEmpty()
+            || $this->relations->isNotEmpty();
     }
 
     public function isBlocked(): bool
@@ -53,6 +55,10 @@ readonly class SchemaDiff
 
         foreach ($this->changed as $change) {
             $ops[] = ['op' => 'change_field', 'detail' => "{$change['field']->name}: {$change['from']['type']} → {$change['field']->type}"];
+        }
+
+        foreach ($this->relations as $relation) {
+            $ops[] = ['op' => 'add_relation', 'detail' => "{$relation->name} ({$relation->type} → {$relation->target})"];
         }
 
         return $ops;
