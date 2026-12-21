@@ -104,7 +104,7 @@
                     $isActive = $item->route_name && request()->routeIs($item->route_name . '*');
                 @endphp
 
-                <a href="{{ $item->route_name ? route($item->route_name) : '#' }}"
+                <a href="{{ $item->route_name && \Illuminate\Support\Facades\Route::has($item->route_name) ? route($item->route_name) : '#' }}"
                    @class([
                        'flex items-center gap-2.5 px-3 py-2 rounded-md text-sm font-medium transition-colors',
                        'bg-indigo-700 text-white'   => $isActive,

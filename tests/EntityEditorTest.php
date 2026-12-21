@@ -77,7 +77,7 @@ class EntityEditorTest extends TestCase
     protected function tearDown(): void
     {
         foreach (glob(base_path('database/migrations/*_table.php')) ?: [] as $file) {
-            foreach (['customers', 'tickets', 'invoices', 'clients', 'eleves'] as $table) {
+            foreach (['editor_notes', 'editor_tasks', 'customers', 'tickets', 'invoices', 'clients', 'eleves'] as $table) {
                 if (str_contains(basename($file), $table)) {
                     @unlink($file);
                 }
@@ -97,8 +97,8 @@ class EntityEditorTest extends TestCase
     public function test_entity_editor_saves_and_compiles_a_new_entity(): void
     {
         $component = Livewire::test(EntityEditor::class)
-            ->set('entityName', 'Customer')
-            ->set('tableName', 'customers')
+            ->set('entityName', 'EditorNote')
+            ->set('tableName', 'editor_notes')
             ->set('fields', [[
                 'name'       => 'full_name',
                 'type'       => 'string',
@@ -115,7 +115,7 @@ class EntityEditorTest extends TestCase
         $this->assertNull($component->get('compilationError'));
         $this->assertNotNull($component->get('compilationResult'));
 
-        $entity = BuilderEntity::query()->where('name', 'Customer')->first();
+        $entity = BuilderEntity::query()->where('name', 'EditorNote')->first();
         $this->assertNotNull($entity, 'The saved schema must appear in the entity registry.');
         $this->assertSame(BuilderEntity::STATUS_COMPILED, $entity->status);
     }
@@ -193,7 +193,7 @@ class EntityEditorTest extends TestCase
     {
         $processor  = app(SchemaProcessor::class);
         $definition = $processor->save([
-            'entity' => ['name' => 'Ticket', 'table' => 'tickets', 'module_type' => 'standard'],
+            'entity' => ['name' => 'EditorTask', 'table' => 'editor_tasks', 'module_type' => 'standard'],
             'fields' => [['name' => 'title', 'type' => 'string']],
         ]);
         app(CompilerPipeline::class)->run($definition, runMigrate: true);

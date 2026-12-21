@@ -296,6 +296,8 @@ class EntityEditor extends Component
 
             $result = $pipeline->run($entity, runMigrate: true);
 
+            $this->loadGeneratedRoutes();
+
             $this->compilationResult = [
                 'entity'         => $entity->name,
                 'route'          => $result->routeIndex(),
@@ -366,6 +368,16 @@ class EntityEditor extends Component
         return Str::snake(Str::plural($entityName));
     }
 
+    /**
+     * The pipeline writes routes/codeweaver.php during THIS request, after
+     * the route collection was already loaded at boot. Reload it so
+     * route('entity.index') resolves immediately (sidebar, redirects).
+     */
+    private function loadGeneratedRoutes(): void
+    {
+        \WildFoundry\CodeWeaver\Support\GeneratedCodeLoader::loadRoutes();
+    }
+
     private function sanitizeInputs(): void
     {
         $this->entityName = $this->toPascalCase($this->entityName);
@@ -395,7 +407,15 @@ class EntityEditor extends Component
     {
         $words = preg_split('/[^a-zA-Z0-9]+/', Str::ascii(trim($value)), -1, PREG_SPLIT_NO_EMPTY) ?: [];
 
-        return implode('', array_map(fn (string $word) => ucfirst(strtolower($word)), $words));
+        return implode('', array_map(function (string $word) {
+            // Already-cased words (EditorNote, ClientContact, Invoice2PDF)
+            // keep their internal casing; plain words are normalized.
+            if (preg_match('/^[A-Z][a-z]/', $word) || preg_match('/[a-z][A-Z]/', $word)) {
+                return $word;
+            }
+
+            return ucfirst(strtolower($word));
+        }, $words));
     }
 
     private function toSnakeCase(string $value): string

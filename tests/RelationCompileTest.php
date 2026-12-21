@@ -190,6 +190,11 @@ class RelationCompileTest extends TestCase
         $this->assertContains('Author', $component->instance()->compiledEntities(), 'Compiled entities are offered as relation targets.');
         $this->assertNotContains('Book', $component->instance()->compiledEntities(), 'The edited entity is not its own relation target.');
 
+        // Same-request route visibility is asserted in
+        // test_generated_routes_are_registered_by_the_loader: the Livewire
+        // test harness discards the sub-request's router, so it cannot be
+        // observed through the component call.
+
         $reloaded = Livewire::test(EntityEditor::class, ['uuid' => self::BOOK_UUID])->instance();
         $this->assertCount(1, $reloaded->relations, 'Relations must survive save + reload.');
         $this->assertSame('author', $reloaded->relations[0]['name']);

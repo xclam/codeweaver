@@ -254,6 +254,8 @@ class ViewBuilder extends Component
             $compiler = app(ScreenCompiler::class);
             $result   = $compiler->compile($view);
 
+            \WildFoundry\CodeWeaver\Support\GeneratedCodeLoader::loadRoutes();
+
             $this->dispatch('notify', type: 'success', message: "Screen compiled → {$result['route']}");
             $this->dispatch('screen-compiled');
         } catch (Throwable $e) {

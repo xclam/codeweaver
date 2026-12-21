@@ -83,6 +83,22 @@ class CodeWeaverServiceProvider extends ServiceProvider
         // Routes (Studio UI + Auth)
         $this->loadRoutesFrom(__DIR__ . '/../../routes/studio.php');
 
+        // Generated routes (compiled entities & screens): load them when the
+        // host did not include routes/codeweaver.php in web.php (weave:init
+        // adds the include; this fallback covers hosts that skipped it).
+        $generatedRoutes = base_path('routes/codeweaver.php');
+        $webRoutes       = base_path('routes/web.php');
+
+        if (file_exists($generatedRoutes)
+            && (! file_exists($webRoutes) || ! str_contains((string) file_get_contents($webRoutes), 'codeweaver.php'))) {
+            try {
+                $this->loadRoutesFrom($generatedRoutes);
+            } catch (\Throwable) {
+                // Generated action classes not loadable in this environment;
+                // the sidebar guards with Route::has() so nothing breaks.
+            }
+        }
+
         // Migrations (internal tables)
         $this->loadMigrationsFrom(__DIR__ . '/../../database/migrations');
 
