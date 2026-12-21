@@ -207,7 +207,7 @@ class EntityEditor extends Component
     public function saveSchema(): void
     {
         $this->resetValidation();
-        $this->validate($this->rules());
+        $this->validate($this->rules(), $this->messages());
 
         /** @var SchemaProcessor $processor */
         $processor = app(SchemaProcessor::class);
@@ -225,7 +225,7 @@ class EntityEditor extends Component
     public function validateEntity(): void
     {
         $this->resetValidation();
-        $this->validate($this->rules());
+        $this->validate($this->rules(), $this->messages());
 
         $this->isCompiling       = true;
         $this->compilationError  = null;
@@ -322,6 +322,19 @@ class EntityEditor extends Component
             'fields'        => ['array', 'min:1'],
             'fields.*.name' => ['required', 'string', 'regex:/^[a-z][a-z0-9_]*$/'],
             'fields.*.type' => ['required', 'string', 'in:string,text,longtext,integer,int,biginteger,decimal,float,double,boolean,bool,date,datetime,timestamp,json,uuid,enum'],
+        ];
+    }
+
+    private function messages(): array
+    {
+        return [
+            'entityName.required' => 'The entity name is required.',
+            'entityName.regex'    => 'The entity name must be PascalCase (e.g. "Invoice"): it must start with an uppercase letter and contain only letters and digits.',
+            'tableName.required'  => 'The table name is required.',
+            'tableName.regex'     => 'The table name must be snake_case (e.g. "invoices"): lowercase letters, digits and underscores, starting with a letter.',
+            'fields.min'          => 'Add at least one field before saving.',
+            'fields.*.name.required' => 'Every field needs a name.',
+            'fields.*.name.regex' => 'Field names must be snake_case (lowercase letters, digits and underscores), e.g. "invoice_number".',
         ];
     }
 

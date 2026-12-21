@@ -1,0 +1,142 @@
+<?php
+
+namespace WildFoundry\CodeWeaver\Tests;
+
+use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\File;
+use Livewire\Livewire;
+use Orchestra\Testbench\TestCase;
+use WildFoundry\CodeWeaver\Compiler\CompilerPipeline;
+use WildFoundry\CodeWeaver\Http\Livewire\Studio\Development\EntityEditor;
+use WildFoundry\CodeWeaver\Models\BuilderEntity;
+use WildFoundry\CodeWeaver\Providers\CodeWeaverServiceProvider;
+use WildFoundry\CodeWeaver\Services\SchemaProcessor;
+
+/**
+ * Entity editor save/compile flows. The validation-visibility test is a
+ * regression for a silent save: the blade looked the entityName error up
+ * under '@error(name)' and validation failures were displayed nowhere,
+ * so a blocked save looked like "the button loads but nothing happens".
+ */
+class EntityEditorTest extends TestCase
+{
+    protected function getPackageProviders($app): array
+    {
+        return [
+            \Livewire\LivewireServiceProvider::class,
+            \BladeUI\Icons\BladeIconsServiceProvider::class,
+            \BladeUI\Heroicons\BladeHeroiconsServiceProvider::class,
+            CodeWeaverServiceProvider::class,
+        ];
+    }
+
+    protected function getEnvironmentSetUp($app): void
+    {
+        $app['config']->set('app.key', 'base64:2fl+Ktvkfl+Fuz4Qp/A75G2RTiWVA/ZoKZvp6fiiM10=');
+
+        $app['config']->set('database.connections.testing', [
+            'driver'    => env('DB_TEST_DRIVER', 'sqlite'),
+            'database'  => env('DB_TEST_DATABASE', ':memory:'),
+            'host'      => env('DB_HOST', '127.0.0.1'),
+            'port'      => env('DB_PORT', '3306'),
+            'username'  => env('DB_USERNAME', 'root'),
+            'password'  => env('DB_PASSWORD', ''),
+            'charset'   => 'utf8mb4',
+            'collation' => 'utf8mb4_unicode_ci',
+            'prefix'    => '',
+        ]);
+    }
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        $this->artisan('db:wipe', ['--database' => 'testing']);
+        $this->loadLaravelMigrations(['--database' => 'testing']);
+        Artisan::call('migrate', ['--database' => 'testing']);
+    }
+
+    protected function tearDown(): void
+    {
+        foreach (glob(base_path('database/migrations/*_table.php')) ?: [] as $file) {
+            foreach (['customers', 'tickets', 'invoices'] as $table) {
+                if (str_contains(basename($file), $table)) {
+                    @unlink($file);
+                }
+            }
+        }
+
+        File::deleteDirectory(base_path('app/CodeWeaver'));
+        File::deleteDirectory(base_path('app/Models'));
+        File::deleteDirectory(base_path('app/Livewire'));
+        File::deleteDirectory(base_path('resources/views/builder-generated'));
+        @unlink(base_path('routes/codeweaver.php'));
+
+        parent::tearDown();
+    }
+
+    /** @test */
+    public function test_entity_editor_saves_and_compiles_a_new_entity(): void
+    {
+        $component = Livewire::test(EntityEditor::class)
+            ->set('entityName', 'Customer')
+            ->set('tableName', 'customers')
+            ->set('fields', [[
+                'name'       => 'full_name',
+                'type'       => 'string',
+                'nullable'   => false,
+                'unique'     => false,
+                'searchable' => true,
+                'label'      => 'Full name',
+            ]]);
+
+        $component->call('saveSchema')->assertHasNoErrors();
+
+        $component->call('validateEntity')->assertHasNoErrors();
+
+        $this->assertNull($component->get('compilationError'));
+        $this->assertNotNull($component->get('compilationResult'));
+
+        $entity = BuilderEntity::query()->where('name', 'Customer')->first();
+        $this->assertNotNull($entity, 'The saved schema must appear in the entity registry.');
+        $this->assertSame(BuilderEntity::STATUS_COMPILED, $entity->status);
+    }
+
+    /** @test */
+    public function test_validation_errors_are_displayed_and_not_silent(): void
+    {
+        $component = Livewire::test(EntityEditor::class)
+            ->set('entityName', 'customer')
+            ->set('fields', [[
+                'name'       => 'full_name',
+                'type'       => 'string',
+                'nullable'   => false,
+                'unique'     => false,
+                'searchable' => false,
+                'label'      => 'Full name',
+            ]]);
+
+        $component->call('saveSchema')
+            ->assertHasErrors('entityName')
+            ->assertSee('PascalCase', 'The blocked save must be visible to the user.');
+
+        $this->assertSame(0, BuilderEntity::count(), 'A blocked save must not persist anything.');
+    }
+
+    /** @test */
+    public function test_existing_entity_recompiles_without_changes(): void
+    {
+        $processor  = app(SchemaProcessor::class);
+        $definition = $processor->save([
+            'entity' => ['name' => 'Ticket', 'table' => 'tickets', 'module_type' => 'standard'],
+            'fields' => [['name' => 'title', 'type' => 'string']],
+        ]);
+        app(CompilerPipeline::class)->run($definition, runMigrate: true);
+
+        $component = Livewire::test(EntityEditor::class, ['uuid' => $definition->id]);
+        $component->call('validateEntity')->assertHasNoErrors();
+
+        $this->assertNull($component->get('compilationError'));
+        $this->assertSame(BuilderEntity::STATUS_COMPILED, $entity = $definition = BuilderEntity::where('uuid', $definition->id)->first()->status);
+    }
+}

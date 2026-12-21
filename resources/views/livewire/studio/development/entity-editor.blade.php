@@ -38,6 +38,18 @@
 
     <div class="flex-1 overflow-y-auto p-4 md:p-8">
 
+        {{-- Global validation banner — a save/compile that was blocked must never be silent --}}
+        @if($errors->any())
+            <div class="mb-4 p-4 bg-red-50 border border-red-200 rounded-lg">
+                <p class="text-sm font-semibold text-red-700 mb-2">The entity cannot be saved — fix the following:</p>
+                <ul class="list-disc list-inside text-xs text-red-600 space-y-1">
+                    @foreach($errors->all() as $error)
+                        <li>{{ $error }}</li>
+                    @endforeach
+                </ul>
+            </div>
+        @endif
+
         {{-- Flash messages --}}
         @if(session('status'))
             <div class="mb-4 px-4 py-3 bg-green-50 border border-green-200 text-green-700 text-sm rounded">
@@ -60,7 +72,7 @@
                                wire:model.live.debounce.400ms="entityName"
                                placeholder="e.g. Invoice"
                                class="w-full text-3xl font-bold border-none focus:ring-0 p-0 placeholder-gray-200 text-gray-800">
-                        @error('name')
+                        @error('entityName')
                             <p class="mt-1 text-xs text-red-500">{{ $message }}</p>
                         @enderror
                     </div>
