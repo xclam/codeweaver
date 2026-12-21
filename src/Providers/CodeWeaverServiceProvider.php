@@ -132,6 +132,7 @@ class CodeWeaverServiceProvider extends ServiceProvider
             WeaveExportCommand::class,
             WeaveImportCommand::class,
             WeaveTenantUpgradeCommand::class,
+            \WildFoundry\CodeWeaver\Console\Commands\WeaveOwnerUpgradeCommand::class,
         ]);
     }
 

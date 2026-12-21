@@ -6,6 +6,7 @@ use Illuminate\Support\Str;
 use Livewire\Attributes\On;
 use Livewire\Component;
 use Throwable;
+use WildFoundry\CodeWeaver\Concerns\AuthorizesStudioAccess;
 use WildFoundry\CodeWeaver\Models\BuilderEntity;
 use WildFoundry\CodeWeaver\Models\BuilderView;
 use WildFoundry\CodeWeaver\Services\ScreenCompiler;
@@ -22,6 +23,8 @@ use WildFoundry\CodeWeaver\Services\ViewRepository;
  */
 class ViewBuilder extends Component
 {
+    use AuthorizesStudioAccess;
+
     public ?string $viewUuid   = null;
     public string  $name       = '';
     public string  $slug       = '';
@@ -33,6 +36,8 @@ class ViewBuilder extends Component
 
     public function mount(?string $uuid = null): void
     {
+        $this->authorizeStudioPermission('studio.views.manage');
+
         if ($uuid) {
             $this->loadView($uuid);
         }
@@ -182,6 +187,8 @@ class ViewBuilder extends Component
 
     public function saveView(): void
     {
+        $this->authorizeStudioPermission('studio.views.manage');
+
         $this->validate([
             'name' => ['required', 'string', 'min:2', 'max:60'],
             'slug' => ['required', 'string', 'regex:/^[a-z0-9-]{2,60}$/'],
@@ -214,6 +221,8 @@ class ViewBuilder extends Component
 
     public function compileScreen(): void
     {
+        $this->authorizeStudioPermission('compile');
+
         $this->saveView();
 
         if ($this->errors()->any()) {

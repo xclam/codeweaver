@@ -3,6 +3,7 @@
 namespace WildFoundry\CodeWeaver\Http\Livewire\Studio\Development;
 
 use Livewire\Component;
+use WildFoundry\CodeWeaver\Concerns\AuthorizesStudioAccess;
 use WildFoundry\CodeWeaver\Models\BuilderView;
 
 /**
@@ -10,8 +11,12 @@ use WildFoundry\CodeWeaver\Models\BuilderView;
  */
 class ViewList extends Component
 {
+    use AuthorizesStudioAccess;
+
     public function deleteView(int $id): void
     {
+        $this->authorizeStudioPermission('studio.views.manage');
+
         $view = BuilderView::find($id);
 
         if ($view) {
@@ -22,6 +27,8 @@ class ViewList extends Component
 
     public function render()
     {
+        $this->authorizeStudioPermission('studio.views.manage');
+
         $views = BuilderView::orderBy('name')->paginate(15);
 
         return view('codeweaver::livewire.studio.development.view-list', [
