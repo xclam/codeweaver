@@ -88,7 +88,7 @@
         <div class="border-t border-gray-100 p-8">
             <h2 class="text-sm font-bold text-gray-700 uppercase tracking-wider mb-4">Two-Factor Authentication</h2>
 
-            @if ($twoFactorEnabled)
+            @if ($this->twoFactorEnabled)
                 <div class="flex items-center gap-3 mb-4">
                     <span class="inline-flex items-center gap-1.5 bg-green-50 border border-green-200 text-green-700 text-xs font-bold px-3 py-1 rounded">
                         <span class="w-2 h-2 rounded-full bg-green-500"></span> Enabled

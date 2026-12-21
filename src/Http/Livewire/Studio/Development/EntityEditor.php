@@ -3,6 +3,7 @@
 namespace WildFoundry\CodeWeaver\Http\Livewire\Studio\Development;
 
 use Illuminate\Support\Str;
+use Livewire\Attributes\Computed;
 use Livewire\Attributes\On;
 use Livewire\Component;
 use WildFoundry\CodeWeaver\Compiler\CompilerPipeline;
@@ -77,6 +78,7 @@ class EntityEditor extends Component
         $this->isDirty     = false;
     }
 
+    #[Computed]
     public function availableTypes(): array
     {
         return [

@@ -94,7 +94,7 @@
 
         {{-- ── Config panel ────────────────────────────────────────────── --}}
         <aside class="w-80 bg-white border-l overflow-y-auto shrink-0">
-            @php($selected = $selectedElement())
+            @php($selected = $this->selectedElement())
             @if ($selected)
                 @php($elementIndex = null)
                 @foreach ($elements as $i => $e)
