@@ -31,6 +31,7 @@ class EntityEditor extends Component
     public string $entityName  = '';
     public string $tableName   = '';
     public array  $fields      = [];
+    public array  $relations   = [];
     public ?string $schemaUuid = null;
     public string $moduleType  = BuilderEntity::MODULE_STANDARD;
     public bool   $hasTimestamps = true;
@@ -74,7 +75,8 @@ class EntityEditor extends Component
         $this->schemaUuid  = $schema['id'] ?? $entity->uuid;
         $this->entityName  = $schema['entity']['name']  ?? $entity->name;
         $this->tableName   = $schema['entity']['table'] ?? $entity->table_name;
-        $this->fields        = array_values($schema['fields'] ?? []);
+        $this->fields     = array_values($schema['fields'] ?? []);
+        $this->relations  = array_values($schema['relations'] ?? []);
         $this->hasTimestamps = $schema['entity']['timestamps'] ?? true;
         $this->moduleType    = $entity->module_type;
         $this->isLocked    = $entity->isLocked();
@@ -168,8 +170,35 @@ class EntityEditor extends Component
             $this->entityName = '';
             $this->tableName  = '';
             $this->fields     = [];
+            $this->relations  = [];
             $this->isDirty    = false;
         }
+    }
+
+    public function addRelation(): void
+    {
+        if ($this->isLocked) {
+            return;
+        }
+
+        $this->relations[] = [
+            'name'        => '',
+            'type'        => 'belongsTo',
+            'target'      => '',
+            'foreign_key' => '',
+        ];
+        $this->isDirty = true;
+    }
+
+    public function removeRelation(int $index): void
+    {
+        if ($this->isLocked) {
+            return;
+        }
+
+        unset($this->relations[$index]);
+        $this->relations = array_values($this->relations);
+        $this->isDirty   = true;
     }
 
     public function deleteEntity(): void
@@ -316,6 +345,7 @@ class EntityEditor extends Component
                 'module_type' => $this->moduleType,
             ],
             'fields' => $this->fields,
+            'relations' => $this->relations,
         ];
     }
 
@@ -332,6 +362,19 @@ class EntityEditor extends Component
         foreach ($this->fields as $index => $field) {
             if (isset($field['name']) && trim((string) $field['name']) !== '') {
                 $this->fields[$index]['name'] = $this->toSnakeCase((string) $field['name']);
+            }
+        }
+
+        foreach ($this->relations as $index => $relation) {
+            if (trim((string) ($relation['target'] ?? '')) !== '') {
+                $this->relations[$index]['name']   = Str::camel(Str::ascii(trim((string) $relation['name'])));
+                $this->relations[$index]['target'] = $this->toPascalCase((string) $relation['target']);
+
+                if (trim((string) ($relation['foreign_key'] ?? '')) !== '') {
+                    $this->relations[$index]['foreign_key'] = $this->toSnakeCase((string) $relation['foreign_key']);
+                } else {
+                    $this->relations[$index]['foreign_key'] = '';
+                }
             }
         }
     }
@@ -361,6 +404,11 @@ class EntityEditor extends Component
             'fields'        => ['array', 'min:1'],
             'fields.*.name' => ['required', 'string', 'regex:/^[a-z][a-z0-9_]*$/'],
             'fields.*.type' => ['required', 'string', 'in:string,text,longtext,integer,int,biginteger,decimal,float,double,boolean,bool,date,datetime,timestamp,json,uuid,enum'],
+            'relations'            => ['array'],
+            'relations.*.name'     => ['required_with:relations.*.target', 'string', 'regex:/^[a-z][a-zA-Z0-9]*$/'],
+            'relations.*.type'     => ['required_with:relations.*.target', 'string', 'in:belongsTo,hasMany,belongsToMany'],
+            'relations.*.target'   => ['required_with:relations.*.name', 'string', 'regex:/^[A-Z][a-zA-Z0-9]+$/'],
+            'relations.*.foreign_key' => ['nullable', 'string', 'regex:/^[a-z][a-z0-9_]*$/'],
         ];
     }
 
@@ -374,6 +422,10 @@ class EntityEditor extends Component
             'fields.min'          => 'Add at least one field before saving.',
             'fields.*.name.required' => 'Every field needs a name.',
             'fields.*.name.regex' => 'Field names must be snake_case (lowercase letters, digits and underscores), e.g. "invoice_number".',
+            'relations.*.name.required' => 'Every relation needs a name.',
+            'relations.*.name.regex' => 'Relation names must be camelCase, e.g. "author" or "orderLines".',
+            'relations.*.target.required' => 'Every relation needs a target entity.',
+            'relations.*.target.regex' => 'The relation target must be an entity name in PascalCase, e.g. "Author".',
         ];
     }
 

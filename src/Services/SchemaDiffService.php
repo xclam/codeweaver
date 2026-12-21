@@ -6,6 +6,7 @@ use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Schema;
 use WildFoundry\CodeWeaver\Data\EntityDefinition;
 use WildFoundry\CodeWeaver\Data\FieldDefinition;
+use WildFoundry\CodeWeaver\Data\RelationDefinition;
 use WildFoundry\CodeWeaver\Data\SchemaDiff;
 use WildFoundry\CodeWeaver\Services\SchemaProcessor;
 use WildFoundry\CodeWeaver\Exceptions\UnsafeSchemaChangeException;
@@ -57,10 +58,11 @@ class SchemaDiffService
             return $this->diffWithoutReference($desired);
         }
 
-        $added   = collect();
-        $renamed = collect();
-        $changed = collect();
-        $blocked = [];
+        $added    = collect();
+        $renamed  = collect();
+        $changed  = collect();
+        $blocked  = [];
+        $relations = $this->newRelations($desired, $reference['relations'] ?? []);
 
         $refFields = collect($reference['fields'] ?? []);
         $refByUuid = $refFields->filter(fn (array $f) => ! empty($f['uuid']));
@@ -111,7 +113,7 @@ class SchemaDiffService
             }
         }
 
-        return new SchemaDiff(added: $added, renamed: $renamed, changed: $changed, blocked: $blocked);
+        return new SchemaDiff(added: $added, renamed: $renamed, changed: $changed, blocked: $blocked, relations: $relations);
     }
 
     /**
@@ -130,6 +132,11 @@ class SchemaDiffService
         $added     = collect();
         $blocked   = [];
 
+        $declaredForeignKeys = $desired->relations
+            ->filter(fn (RelationDefinition $relation) => $relation->type === 'belongsTo')
+            ->map(fn (RelationDefinition $relation) => $relation->foreignKeyOrGuess())
+            ->all();
+
         foreach ($desired->fields as $field) {
             if (! $dbColumns->contains($field->name)) {
                 $added->push($field);
@@ -141,6 +148,12 @@ class SchemaDiffService
                 continue;
             }
 
+            // A belongsTo foreign key is owned by its relation, not by a
+            // field: it must never surface as an unknown column.
+            if (in_array($column, $declaredForeignKeys, true)) {
+                continue;
+            }
+
             if (! $desired->fields->contains('name', $column)) {
                 $blocked[] = "Column '{$column}' exists in the database but is no longer defined "
                     . "on entity '{$desired->name}'. Dropping a column destroys data; removal "
@@ -148,7 +161,47 @@ class SchemaDiffService
             }
         }
 
-        return new SchemaDiff(added: $added, renamed: collect(), changed: collect(), blocked: $blocked);
+        $relations = $desired->relations->filter(function (RelationDefinition $relation) use ($desired, $dbColumns) {
+            if ($relation->type === 'belongsTo') {
+                return ! $dbColumns->contains($relation->foreignKeyOrGuess());
+            }
+
+            if ($relation->type === 'belongsToMany') {
+                $pivot = RelationDefinition::pivotTableName(
+                    $desired->tableName,
+                    \Illuminate\Support\Str::snake(\Illuminate\Support\Str::plural($relation->target))
+                );
+
+                return ! Schema::hasTable($pivot);
+            }
+
+            return false;
+        });
+
+        return new SchemaDiff(added: $added, renamed: collect(), changed: collect(), blocked: $blocked, relations: $relations);
+    }
+
+    /**
+     * Relations present in the draft but absent from the compiled
+     * reference (matched by UUID, or name + type for pre-UUID schemas).
+     *
+     * @param  array  $referenceRelations
+     */
+    private function newRelations(EntityDefinition $desired, array $referenceRelations): Collection
+    {
+        return $desired->relations->reject(function (RelationDefinition $relation) use ($referenceRelations) {
+            foreach ($referenceRelations as $ref) {
+                if (($ref['uuid'] ?? null) !== null && $ref['uuid'] === $relation->uuid) {
+                    return true;
+                }
+
+                if (($ref['name'] ?? null) === $relation->name && ($ref['type'] ?? null) === $relation->type) {
+                    return true;
+                }
+            }
+
+            return false;
+        })->values();
     }
 
     /**

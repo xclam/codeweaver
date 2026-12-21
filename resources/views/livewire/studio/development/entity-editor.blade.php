@@ -125,6 +125,11 @@
                                 class="whitespace-nowrap py-4 px-1 border-b-2 font-bold text-xs uppercase tracking-widest transition">
                             Fields
                         </button>
+                        <button @click="tab = 'relations'"
+                                :class="tab === 'relations' ? 'border-indigo-500 text-indigo-600' : 'border-transparent text-gray-500 hover:text-gray-700'"
+                                class="whitespace-nowrap py-4 px-1 border-b-2 font-bold text-xs uppercase tracking-widest transition">
+                            Relations
+                        </button>
                     </nav>
                 </div>
 
@@ -235,6 +240,59 @@
                         <button wire:click="addField"
                                 class="text-indigo-600 hover:text-indigo-800 text-xs font-bold uppercase tracking-widest flex items-center gap-1 transition">
                             <span class="text-base">+</span> Add Field
+                        </button>
+                    </div>
+                </div>
+
+                {{-- Relations tab (CCT §6.3) --}}
+                <div x-show="tab === 'relations'" x-cloak>
+                    @error('relations')
+                        <p class="px-8 pt-3 text-xs text-red-500">{{ $message }}</p>
+                    @enderror
+
+                    <div class="px-8 py-4 space-y-3">
+                        @forelse ($relations as $index => $relation)
+                            <div class="flex flex-wrap items-end gap-3 bg-white rounded-lg border border-gray-200 p-4" wire:key="relation-{{ $index }}">
+                                <div>
+                                    <label class="block text-xs font-semibold text-gray-500 uppercase mb-1">Name (camelCase)</label>
+                                    <input type="text" wire:model="relations.{{ $index }}.name" placeholder="author"
+                                           class="rounded-md border-gray-300 text-sm w-40">
+                                    @error("relations.{$index}.name")<p class="text-xs text-red-500 mt-1">{{ $message }}</p>@enderror
+                                </div>
+                                <div>
+                                    <label class="block text-xs font-semibold text-gray-500 uppercase mb-1">Type</label>
+                                    <select wire:model="relations.{{ $index }}.type"
+                                            class="rounded-md border-gray-300 text-sm w-44">
+                                        <option value="belongsTo">BelongsTo</option>
+                                        <option value="hasMany">HasMany</option>
+                                        <option value="belongsToMany">BelongsToMany</option>
+                                    </select>
+                                    @error("relations.{$index}.type")<p class="text-xs text-red-500 mt-1">{{ $message }}</p>@enderror
+                                </div>
+                                <div>
+                                    <label class="block text-xs font-semibold text-gray-500 uppercase mb-1">Target entity</label>
+                                    <input type="text" wire:model="relations.{{ $index }}.target" placeholder="Author"
+                                           class="rounded-md border-gray-300 text-sm w-40">
+                                    @error("relations.{$index}.target")<p class="text-xs text-red-500 mt-1">{{ $message }}</p>@enderror
+                                </div>
+                                <div>
+                                    <label class="block text-xs font-semibold text-gray-500 uppercase mb-1">Foreign key (optional)</label>
+                                    <input type="text" wire:model="relations.{{ $index }}.foreign_key" placeholder="author_id"
+                                           class="rounded-md border-gray-300 text-sm w-40">
+                                    @error("relations.{{ $index }}.foreign_key")<p class="text-xs text-red-500 mt-1">{{ $message }}</p>@enderror
+                                </div>
+                                <button wire:click="removeRelation({{ $index }})"
+                                        class="text-red-500 hover:text-red-700 text-xs font-bold uppercase mb-2">Remove</button>
+                            </div>
+                        @empty
+                            <p class="text-xs text-gray-400">No relation defined. Compile the target entity before adding a relation to it.</p>
+                        @endforelse
+                    </div>
+
+                    <div class="px-8 py-4 bg-gray-50/50 border-t border-gray-100">
+                        <button wire:click="addRelation"
+                                class="text-indigo-600 hover:text-indigo-800 text-xs font-bold uppercase tracking-widest flex items-center gap-1 transition">
+                            <span class="text-base">+</span> Add Relation
                         </button>
                     </div>
                 </div>

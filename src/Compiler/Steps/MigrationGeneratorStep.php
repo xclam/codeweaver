@@ -63,11 +63,14 @@ class MigrationGeneratorStep extends AbstractStep
         $companyIdLine = '            $table->unsignedBigInteger(\'company_id\')->nullable();'
             . "\n" . '            $table->index(\'company_id\');';
 
+        [$relationLines, $pivotBlock] = $this->relationBlueprint($definition, '            ');
+
         $content = $this->renderer->render('php/migration-create', [
             'table'          => $definition->tableName,
             'companyIdLine'  => $companyIdLine,
-            'fields'         => $fieldsBlock,
+            'fields'         => trim($fieldsBlock . "\n" . $relationLines),
             'timestamps'     => $timestampsLine,
+            'pivotBlock'     => $pivotBlock,
         ]);
 
         $path = $this->writeMigration($definition, "create_{$definition->tableName}_table", $content, $context);
@@ -109,9 +112,13 @@ class MigrationGeneratorStep extends AbstractStep
             $lines[] = '            ' . rtrim($change['field']->toBlueprintLine(), ';') . '->change();';
         }
 
+        [$relationLines, $pivotBlock] = $this->relationBlueprint($definition, '            ');
+        $lines = array_merge($lines, $relationLines === '' ? [] : [$relationLines]);
+
         $content = $this->renderer->render('php/migration-alter', [
             'table'  => $definition->tableName,
             'fields' => implode("\n", $lines),
+            'extraBlock' => $pivotBlock,
         ]);
 
         $path = $this->writeMigration($definition, "alter_{$definition->tableName}_table", $content, $context);
@@ -121,6 +128,62 @@ class MigrationGeneratorStep extends AbstractStep
         $context['migration_path'] = $path;
 
         return ['migration_path' => $path];
+    }
+
+    /**
+     * Blueprint lines for the entity's relations (CCT §6.3):
+     *  - belongsTo → FK column + index + constraint (nullOnDelete);
+     *  - belongsToMany → deterministic pivot table (created only if missing);
+     *  - hasMany → no SQL on this table.
+     *
+     * @return array{0: string, 1: string} [inside-Schema::table lines, outside block]
+     */
+    private function relationBlueprint(EntityDefinition $definition, string $indent): array
+    {
+        $lines      = [];
+        $pivotBlock = '';
+
+        foreach ($definition->relations as $relation) {
+            if ($relation->type === 'belongsTo') {
+                $fk      = $relation->foreignKeyOrGuess();
+                $target  = \Illuminate\Support\Str::snake(\Illuminate\Support\Str::plural($relation->target));
+
+                $lines[] = "{$indent}\$table->unsignedBigInteger('{$fk}')->nullable();";
+                $lines[] = "{$indent}\$table->index('{$fk}');";
+
+                if (\Illuminate\Support\Facades\Schema::hasTable($target)) {
+                    $lines[] = "{$indent}\$table->foreign('{$fk}')->references('id')->on('{$target}')->nullOnDelete();";
+                }
+            }
+
+            if ($relation->type === 'belongsToMany') {
+                $pivotBlock .= $this->pivotBlueprint($definition, $relation);
+            }
+        }
+
+        return [implode("\n", $lines), $pivotBlock];
+    }
+
+    private function pivotBlueprint(EntityDefinition $definition, $relation): string
+    {
+        $pivot      = \WildFoundry\CodeWeaver\Data\RelationDefinition::pivotTableName(
+            $definition->tableName,
+            \Illuminate\Support\Str::snake(\Illuminate\Support\Str::plural($relation->target))
+        );
+        $foreignKey = \Illuminate\Support\Str::snake(\Illuminate\Support\Str::singular($definition->name)) . '_id';
+        $relatedKey = \Illuminate\Support\Str::snake(\Illuminate\Support\Str::singular($relation->target)) . '_id';
+        $target     = \Illuminate\Support\Str::snake(\Illuminate\Support\Str::plural($relation->target));
+
+        return "        if (! Schema::hasTable('{$pivot}')) {\n"
+            . "            Schema::create('{$pivot}', function (Blueprint \$table) {\n"
+            . "                \$table->id();\n"
+            . "                \$table->unsignedBigInteger('{$foreignKey}')->index();\n"
+            . "                \$table->unsignedBigInteger('{$relatedKey}')->index();\n"
+            . "                \$table->foreign('{$foreignKey}')->references('id')->on('{$definition->tableName}')->cascadeOnDelete();\n"
+            . "                \$table->foreign('{$relatedKey}')->references('id')->on('{$target}')->cascadeOnDelete();\n"
+            . "                \$table->unique(['{$foreignKey}', '{$relatedKey}']);\n"
+            . "            });\n"
+            . "        }\n";
     }
 
     /**

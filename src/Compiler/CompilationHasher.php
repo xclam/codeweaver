@@ -27,6 +27,15 @@ class CompilationHasher
                 ->map(fn($f) => $f->toArray())
                 ->values()
                 ->all(),
+            'relations' => $definition->relations
+                ->map(fn ($r) => [
+                    'name'        => $r->name,
+                    'type'        => $r->type,
+                    'target'      => $r->target,
+                    'foreign_key' => $r->foreignKey,
+                ])
+                ->values()
+                ->all(),
         ];
 
         return hash('sha256', $this->canonicalJson($schema));
