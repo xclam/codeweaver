@@ -29,7 +29,7 @@ jobs:
               -o StrictHostKeyChecking=accept-new \
               -o ServerAliveInterval=30 \
               "${{ secrets.DEPLOY_USER }}@${{ secrets.DEPLOY_HOST }}" \
-              "bash -lc 'set -euo pipefail; cd \"${{ secrets.DEPLOY_PATH }}\" &&
+              "bash -lc 'umask 0002; set -euo pipefail; cd \"${{ secrets.DEPLOY_PATH }}\" &&
             composer update wildfoundry/codeweaver --no-interaction --no-progress &&
             php artisan migrate --force &&
             php artisan weave:tenant-upgrade &&
