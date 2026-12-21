@@ -61,6 +61,16 @@
             Users
         </a>
 
+        <a href="{{ route('codeweaver.studio.settings.companies') }}"
+           @class([
+               'flex items-center gap-2.5 px-3 py-2 rounded-md text-sm font-medium transition-colors',
+               'bg-gray-800 text-white'  => request()->routeIs('codeweaver.studio.settings.companies'),
+               'hover:bg-gray-800 hover:text-white' => ! request()->routeIs('codeweaver.studio.settings.companies'),
+           ])>
+            <x-heroicon-o-building-office-2 class="h-4 w-4 shrink-0" />
+            Companies
+        </a>
+
         <a href="{{ route('codeweaver.studio.settings.access') }}"
            @class([
                'flex items-center gap-2.5 px-3 py-2 rounded-md text-sm font-medium transition-colors',
