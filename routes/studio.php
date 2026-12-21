@@ -93,5 +93,7 @@ Route::middleware(['web', 'codeweaver.auth', 'codeweaver.company'])
             Route::get('/account', AccountProfile::class)->name('account');
             Route::get('/access',  AccessControl::class)->name('access');
             Route::get('/users',   UserManagement::class)->name('users');
+            Route::get('/companies', \WildFoundry\CodeWeaver\Http\Livewire\Studio\Settings\CompanyManagement::class)
+                ->name('companies');
         });
     });
