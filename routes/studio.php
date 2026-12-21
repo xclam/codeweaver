@@ -77,7 +77,7 @@ Route::middleware(['web', 'codeweaver.auth', 'codeweaver.company'])
         ]))->name('dashboard');
 
         // Development — Entities (immutable data-definition modules)
-        Route::prefix('development')->name('development.')->group(function () {
+        Route::prefix('development')->name('development.')->middleware('codeweaver.can:studio.entities.manage')->group(function () {
             Route::get('/entities',            EntityList::class)->name('entities.index');
             Route::get('/entities/create',     EntityEditor::class)->name('entities.create');
             Route::get('/entities/{uuid}/edit', EntityEditor::class)->name('entities.edit');
@@ -91,9 +91,9 @@ Route::middleware(['web', 'codeweaver.auth', 'codeweaver.company'])
         // Settings
         Route::prefix('settings')->name('settings.')->group(function () {
             Route::get('/account', AccountProfile::class)->name('account');
-            Route::get('/access',  AccessControl::class)->name('access');
-            Route::get('/users',   UserManagement::class)->name('users');
+            Route::get('/access',  AccessControl::class)->middleware('codeweaver.can:studio.users.manage')->name('access');
+            Route::get('/users',   UserManagement::class)->middleware('codeweaver.can:studio.users.manage')->name('users');
             Route::get('/companies', \WildFoundry\CodeWeaver\Http\Livewire\Studio\Settings\CompanyManagement::class)
-                ->name('companies');
+                ->middleware('codeweaver.can:studio.companies.manage')->name('companies');
         });
     });

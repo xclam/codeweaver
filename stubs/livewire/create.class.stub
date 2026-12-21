@@ -4,6 +4,7 @@
 namespace [[ namespace ]];
 
 use Livewire\Component;
+use WildFoundry\CodeWeaver\Services\AuthorizationService;
 use [[ modelClass ]];
 
 /**
@@ -13,6 +14,11 @@ use [[ modelClass ]];
 class [[ baseClassName ]] extends Component
 {
 [[ properties ]]
+
+    public function mount(): void
+    {
+        abort_unless(app(AuthorizationService::class)->can(auth()->user(), 'crud.create', entity: '[[ entity ]]'), 403);
+    }
 
     protected function rules(): array
     {

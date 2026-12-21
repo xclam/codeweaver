@@ -14,10 +14,14 @@ return new class extends Migration
 
 [[ companyIdLine ]]
 
+            $table->unsignedBigInteger('created_by')->nullable()->index();
+
 [[ fields ]]
 
 [[ timestamps ]]
         });
+
+[[ pivotBlock ]]
     }
 
     public function down(): void

@@ -12,6 +12,8 @@ return new class extends Migration
         Schema::table('[[ table ]]', function (Blueprint $table) {
 [[ fields ]]
         });
+
+[[ extraBlock ]]
     }
 
     public function down(): void

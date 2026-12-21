@@ -60,6 +60,16 @@ class StudioScreensTest extends TestCase
         $this->artisan('db:wipe', ['--database' => 'testing']);
         $this->loadLaravelMigrations(['--database' => 'testing']);
         Artisan::call('migrate', ['--database' => 'testing']);
+
+        $model = config('auth.providers.users.model', \App\Models\User::class);
+        (new $model())->forceFill([
+            'name'     => 'Admin User',
+            'email'    => 'screens-admin@example.com',
+            'password' => \Illuminate\Support\Facades\Hash::make('secret-password'),
+        ])->save();
+        $user = $model::where('email', 'screens-admin@example.com')->first();
+        app(\WildFoundry\CodeWeaver\Services\AccessManager::class)->assignRole($user, 'admin');
+        $this->actingAs($user);
     }
 
     protected function tearDown(): void

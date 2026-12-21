@@ -4,11 +4,13 @@ namespace WildFoundry\CodeWeaver\Http\Livewire\Studio\Development;
 
 use Livewire\Component;
 use Livewire\WithPagination;
+use WildFoundry\CodeWeaver\Concerns\AuthorizesStudioAccess;
 use WildFoundry\CodeWeaver\Models\BuilderEntity;
 use WildFoundry\CodeWeaver\Services\SchemaProcessor;
 
 class EntityList extends Component
 {
+    use AuthorizesStudioAccess;
     use WithPagination;
 
     public string $search = '';
@@ -24,6 +26,8 @@ class EntityList extends Component
 
     public function deleteEntity(int $id, SchemaProcessor $processor): void
     {
+        $this->authorizeStudioPermission('studio.entities.manage');
+
         $entity = BuilderEntity::find($id);
 
         if (! $entity) {
@@ -39,6 +43,8 @@ class EntityList extends Component
 
     public function render()
     {
+        $this->authorizeStudioPermission('studio.entities.manage');
+
         $entities = BuilderEntity::search($this->search)
             ->orderBy('name')
             ->paginate(15);

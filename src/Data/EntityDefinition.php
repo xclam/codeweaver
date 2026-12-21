@@ -22,6 +22,9 @@ readonly class EntityDefinition
     /** @var Collection<int, FieldDefinition> */
     public Collection $fields;
 
+    /** @var Collection<int, RelationDefinition> */
+    public Collection $relations;
+
     public static function fromArray(array $data): self
     {
         return new self($data);
@@ -40,6 +43,10 @@ readonly class EntityDefinition
 
         $this->fields = collect($data['fields'] ?? [])
             ->map(fn(array $f) => new FieldDefinition($f));
+
+        $this->relations = collect($data['relations'] ?? [])
+            ->filter(fn(array $r) => is_array($r) && ($r['name'] ?? '') !== '' && ($r['target'] ?? '') !== '')
+            ->map(fn(array $r) => new RelationDefinition($r));
     }
 
     public function pluralName(): string   { return Str::plural($this->name); }

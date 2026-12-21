@@ -67,10 +67,28 @@ class GeneratedCrudTest extends TestCase
         $this->companyA = \WildFoundry\CodeWeaver\Models\Company::create(['name' => 'Company A', 'code' => 'CA']);
         $this->companyB = \WildFoundry\CodeWeaver\Models\Company::create(['name' => 'Company B', 'code' => 'CB', 'is_default' => true]);
 
+        $this->actingAs($this->createAdminUser());
+
         $this->compile();
 
         $this->loadGeneratedClasses();
         $this->loadGeneratedRoutes();
+    }
+
+    private function createAdminUser(): object
+    {
+        $model = config('auth.providers.users.model', \App\Models\User::class);
+
+        (new $model())->forceFill([
+            'name'     => 'Admin User',
+            'email'    => 'crud-admin@example.com',
+            'password' => \Illuminate\Support\Facades\Hash::make('secret-password'),
+        ])->save();
+
+        $user = $model::where('email', 'crud-admin@example.com')->first();
+        app(\WildFoundry\CodeWeaver\Services\AccessManager::class)->assignRole($user, 'admin');
+
+        return $user;
     }
 
     protected function tearDown(): void

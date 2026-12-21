@@ -33,4 +33,15 @@ class [[ class ]] extends Model
 [[ casts ]]
         ];
     }
+
+    protected static function booted(): void
+    {
+        static::creating(function ($model) {
+            if ($model->created_by === null) {
+                $model->created_by = auth()->id();
+            }
+        });
+    }
+
+[[ relations ]]
 }

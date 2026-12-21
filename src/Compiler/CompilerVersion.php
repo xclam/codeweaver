@@ -11,5 +11,5 @@ namespace WildFoundry\CodeWeaver\Compiler;
  */
 final class CompilerVersion
 {
-    public const VERSION = '1.1.0-lot-1ba';
+    public const VERSION = '1.3.0-lot-1bc';
 }
