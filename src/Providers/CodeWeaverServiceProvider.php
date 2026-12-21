@@ -20,6 +20,7 @@ use WildFoundry\CodeWeaver\Console\Commands\WeaveInitCommand;
 use WildFoundry\CodeWeaver\Console\Commands\WeaveListCommand;
 use WildFoundry\CodeWeaver\Console\Commands\WeaveMakeCommand;
 use WildFoundry\CodeWeaver\Console\Commands\WeaveRollbackCommand;
+use WildFoundry\CodeWeaver\Console\Commands\WeaveTenantUpgradeCommand;
 use WildFoundry\CodeWeaver\Http\Livewire\Studio\Development\EntityEditor;
 use WildFoundry\CodeWeaver\Http\Livewire\Studio\Development\EntityList;
 use WildFoundry\CodeWeaver\Http\Livewire\Studio\Development\ViewBuilder;
@@ -130,6 +131,7 @@ class CodeWeaverServiceProvider extends ServiceProvider
             WeaveDiffCommand::class,
             WeaveExportCommand::class,
             WeaveImportCommand::class,
+            WeaveTenantUpgradeCommand::class,
         ]);
     }
 

@@ -114,6 +114,25 @@ readonly class FieldDefinition
         };
     }
 
+    /**
+     * Index-filter capability of this field (CCT §6.5):
+     * null → not filterable, otherwise the filter widget + query operator family.
+     */
+    public function filterType(): ?string
+    {
+        return match ($this->type) {
+            'enum'                          => 'enum',
+            'boolean', 'bool'               => 'boolean',
+            'integer', 'int', 'biginteger',
+            'smallinteger', 'unsignedinteger',
+            'unsignedbiginteger', 'decimal',
+            'float', 'double'               => 'numeric',
+            'date'                          => 'date',
+            'datetime', 'timestamp'         => 'datetime',
+            default                         => null,
+        };
+    }
+
     public function toArray(): array
     {
         return [
