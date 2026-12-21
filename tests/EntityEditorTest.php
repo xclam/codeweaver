@@ -59,7 +59,7 @@ class EntityEditorTest extends TestCase
     protected function tearDown(): void
     {
         foreach (glob(base_path('database/migrations/*_table.php')) ?: [] as $file) {
-            foreach (['customers', 'tickets', 'invoices'] as $table) {
+            foreach (['customers', 'tickets', 'invoices', 'clients', 'eleves'] as $table) {
                 if (str_contains(basename($file), $table)) {
                     @unlink($file);
                 }
@@ -106,7 +106,7 @@ class EntityEditorTest extends TestCase
     public function test_validation_errors_are_displayed_and_not_silent(): void
     {
         $component = Livewire::test(EntityEditor::class)
-            ->set('entityName', 'customer')
+            ->set('entityName', '9lives')
             ->set('fields', [[
                 'name'       => 'full_name',
                 'type'       => 'string',
@@ -121,6 +121,53 @@ class EntityEditorTest extends TestCase
             ->assertSee('PascalCase', 'The blocked save must be visible to the user.');
 
         $this->assertSame(0, BuilderEntity::count(), 'A blocked save must not persist anything.');
+    }
+
+    /** @test */
+    public function test_names_are_auto_sanitized_on_save(): void
+    {
+        $component = Livewire::test(EntityEditor::class)
+            ->set('entityName', 'clients')
+            ->set('fields', [[
+                'name'       => 'Nom Complet',
+                'type'       => 'string',
+                'nullable'   => false,
+                'unique'     => false,
+                'searchable' => true,
+                'label'      => 'Full name',
+            ]]);
+
+        $component->call('saveSchema')->assertHasNoErrors();
+
+        $instance = $component->instance();
+        $this->assertSame('Clients', $instance->entityName);
+        $this->assertSame('clients', $instance->tableName);
+        $this->assertSame('nom_complet', $instance->fields[0]['name']);
+
+        $entity = BuilderEntity::query()->where('name', 'Clients')->first();
+        $this->assertNotNull($entity, 'The sanitized entity must appear in the registry.');
+    }
+
+    /** @test */
+    public function test_accented_names_are_sanitized(): void
+    {
+        $component = Livewire::test(EntityEditor::class)
+            ->set('entityName', 'élèves')
+            ->set('fields', [[
+                'name'       => 'Niveau Scolaire',
+                'type'       => 'string',
+                'nullable'   => false,
+                'unique'     => false,
+                'searchable' => false,
+                'label'      => 'Level',
+            ]]);
+
+        $component->call('saveSchema')->assertHasNoErrors();
+
+        $instance = $component->instance();
+        $this->assertSame('Eleves', $instance->entityName);
+        $this->assertSame('eleves', $instance->tableName);
+        $this->assertSame('niveau_scolaire', $instance->fields[0]['name']);
     }
 
     /** @test */

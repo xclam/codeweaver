@@ -207,6 +207,7 @@ class EntityEditor extends Component
     public function saveSchema(): void
     {
         $this->resetValidation();
+        $this->sanitizeInputs();
         $this->validate($this->rules(), $this->messages());
 
         /** @var SchemaProcessor $processor */
@@ -225,6 +226,7 @@ class EntityEditor extends Component
     public function validateEntity(): void
     {
         $this->resetValidation();
+        $this->sanitizeInputs();
         $this->validate($this->rules(), $this->messages());
 
         $this->isCompiling       = true;
@@ -313,6 +315,34 @@ class EntityEditor extends Component
         return Str::snake(Str::plural($entityName));
     }
 
+    private function sanitizeInputs(): void
+    {
+        $this->entityName = $this->toPascalCase($this->entityName);
+        $this->tableName  = $this->toSnakeCase($this->tableName);
+
+        foreach ($this->fields as $index => $field) {
+            if (isset($field['name']) && trim((string) $field['name']) !== '') {
+                $this->fields[$index]['name'] = $this->toSnakeCase((string) $field['name']);
+            }
+        }
+    }
+
+    private function toPascalCase(string $value): string
+    {
+        $words = preg_split('/[^a-zA-Z0-9]+/', Str::ascii(trim($value)), -1, PREG_SPLIT_NO_EMPTY) ?: [];
+
+        return implode('', array_map(fn (string $word) => ucfirst(strtolower($word)), $words));
+    }
+
+    private function toSnakeCase(string $value): string
+    {
+        $ascii = Str::ascii(trim($value));
+        $snake = (string) preg_replace('/[^a-zA-Z0-9]+/', '_', $ascii);
+        $snake = strtolower((string) preg_replace('/([a-z0-9])([A-Z])/', '$1_$2', $snake));
+
+        return trim((string) preg_replace('/_+/', '_', $snake), '_');
+    }
+
     private function rules(): array
     {
         return [
@@ -329,7 +359,7 @@ class EntityEditor extends Component
     {
         return [
             'entityName.required' => 'The entity name is required.',
-            'entityName.regex'    => 'The entity name must be PascalCase (e.g. "Invoice"): it must start with an uppercase letter and contain only letters and digits.',
+            'entityName.regex'    => 'The entity name could not be normalized to PascalCase (e.g. "Invoice"). Accents, spaces and dashes are converted automatically, but the name must contain at least one letter.',
             'tableName.required'  => 'The table name is required.',
             'tableName.regex'     => 'The table name must be snake_case (e.g. "invoices"): lowercase letters, digits and underscores, starting with a letter.',
             'fields.min'          => 'Add at least one field before saving.',
