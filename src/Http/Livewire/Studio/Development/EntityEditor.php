@@ -105,6 +105,18 @@ class EntityEditor extends Component
         ];
     }
 
+    /** Only compiled entities can be relation targets (their tables exist). */
+    #[Computed]
+    public function compiledEntities(): array
+    {
+        return BuilderEntity::query()
+            ->where('status', BuilderEntity::STATUS_COMPILED)
+            ->when($this->schemaUuid, fn ($q) => $q->where('uuid', '!=', $this->schemaUuid))
+            ->orderBy('name')
+            ->pluck('name')
+            ->all();
+    }
+
     // ── Fields ────────────────────────────────────────────────────────────────
 
     public function addField(): void

@@ -35,6 +35,16 @@ jobs:
             php artisan weave:tenant-upgrade &&
             php artisan optimize:clear'"
 
+      - name: Make compiler paths writable (www-data writes generated code)
+        run: |
+          ssh -i ~/.ssh/deploy_key \
+              -o StrictHostKeyChecking=accept-new \
+              "${{ secrets.DEPLOY_USER }}@${{ secrets.DEPLOY_HOST }}" \
+              "bash -lc 'cd \"${{ secrets.DEPLOY_PATH }}\" &&
+            sudo -n chgrp -R www-data app resources routes database 2>/dev/null || true;
+            chmod -R g+rwX app resources routes database bootstrap/cache storage 2>/dev/null || true;
+            find app resources routes database -type d -exec chmod g+s {} + 2>/dev/null || true'"
+
       - name: Deploy summary
         if: always()
         run: |

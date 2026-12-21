@@ -161,6 +161,7 @@ class ViewBuilder extends Component
 
     /**
      * DB fields of the bound entity, for the config panel dropdowns.
+     * Relation foreign keys are bindable too (they are real columns).
      */
     public function boundFields(): array
     {
@@ -170,9 +171,26 @@ class ViewBuilder extends Component
 
         $entity = BuilderEntity::where('uuid', $this->entityUuid)->first();
 
-        return $entity
-            ? collect($entity->schemaData()['fields'] ?? [])->pluck('name')->all()
-            : [];
+        if (! $entity) {
+            return [];
+        }
+
+        $schema = $entity->schemaData();
+
+        $fields = collect($schema['fields'] ?? [])->pluck('name');
+
+        $relationFks = collect($schema['relations'] ?? [])
+            ->filter(fn ($r) => ($r['type'] ?? '') === 'belongsTo')
+            ->map(function ($r) {
+                if (! empty($r['foreign_key'])) {
+                    return $r['foreign_key'];
+                }
+
+                return \Illuminate\Support\Str::snake(\Illuminate\Support\Str::singular($r['target'] ?? '')) . '_id';
+            })
+            ->filter(fn ($fk) => $fk !== '_id');
+
+        return $fields->merge($relationFks)->unique()->values()->all();
     }
 
     public function entities(): array
